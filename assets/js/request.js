@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const API_URL = '/api/api_request.php';
 
   // reCAPTCHA hooks
-  window.onRecaptcha = () => { btn.disabled = false; };
+  window.onRecaptcha = () => { btn.disabled = !form.checkValidity(); };
   window.onRecaptchaExpired = () => { btn.disabled = true; };
 
   // helpers
@@ -43,8 +43,8 @@ document.addEventListener('DOMContentLoaded', () => {
     data.type    = (data.type || '').trim();
     data.notes   = (data.notes || '').trim();
 
-    if (!data.company || !emailOk(data.email) || !data.phone || !data.type) {
-      showAlert(false, 'Please fill in all required fields.');
+    if (!form.checkValidity() || !data.company || !emailOk(data.email) || !data.phone || !data.type) {
+      showAlert(false, 'Please fill in all required fields and confirm your consent.');
       return;
     }
 
@@ -68,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!res.ok || !out.success) throw new Error(out.error || 'Failed to send request.');
 
       // ✅ success
-      showAlert(true, '✅ Thank you — your data request has been submitted!');
+      showAlert(true, '✅ Thank you, your data request has been submitted!');
       form.reset();
 
       // disable again until recaptcha solved

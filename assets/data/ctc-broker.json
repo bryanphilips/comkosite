@@ -1,0 +1,254 @@
+[
+    {
+        "year": 2025,
+        "sale": 1,
+        "offered_lots": 546,
+        "sold_lots": 490,
+        "qty_offered": 1237804,
+        "qty_sold": 1086662,
+        "avg_prc": 1.78
+    },
+    {
+        "year": 2025,
+        "sale": 2,
+        "offered_lots": 495,
+        "sold_lots": 421,
+        "qty_offered": 1062467,
+        "qty_sold": 928569,
+        "avg_prc": 1.86
+    },
+    {
+        "year": 2025,
+        "sale": 3,
+        "offered_lots": 537,
+        "sold_lots": 504,
+        "qty_offered": 1261040,
+        "qty_sold": 1184384,
+        "avg_prc": 1.88
+    },
+    {
+        "year": 2025,
+        "sale": 4,
+        "offered_lots": 760,
+        "sold_lots": 632,
+        "qty_offered": 1662796,
+        "qty_sold": 1388938,
+        "avg_prc": 1.87
+    },
+    {
+        "year": 2025,
+        "sale": 5,
+        "offered_lots": 648,
+        "sold_lots": 566,
+        "qty_offered": 1500050,
+        "qty_sold": 1282160,
+        "avg_prc": 1.79
+    },
+    {
+        "year": 2025,
+        "sale": 6,
+        "offered_lots": 624,
+        "sold_lots": 581,
+        "qty_offered": 1375814,
+        "qty_sold": 1305830,
+        "avg_prc": 1.85
+    },
+    {
+        "year": 2025,
+        "sale": 7,
+        "offered_lots": 564,
+        "sold_lots": 491,
+        "qty_offered": 1338646,
+        "qty_sold": 1169356,
+        "avg_prc": 1.9
+    },
+    {
+        "year": 2025,
+        "sale": 8,
+        "offered_lots": 560,
+        "sold_lots": 492,
+        "qty_offered": 1261158,
+        "qty_sold": 1114184,
+        "avg_prc": 1.85
+    },
+    {
+        "year": 2025,
+        "sale": 9,
+        "offered_lots": 482,
+        "sold_lots": 423,
+        "qty_offered": 1142939,
+        "qty_sold": 1004093,
+        "avg_prc": 1.87
+    },
+    {
+        "year": 2025,
+        "sale": 10,
+        "offered_lots": 558,
+        "sold_lots": 484,
+        "qty_offered": 1298293,
+        "qty_sold": 1130205,
+        "avg_prc": 1.87
+    },
+    {
+        "year": 2025,
+        "sale": 11,
+        "offered_lots": 497,
+        "sold_lots": 412,
+        "qty_offered": 1180062,
+        "qty_sold": 997552,
+        "avg_prc": 1.85
+    },
+    {
+        "year": 2025,
+        "sale": 12,
+        "offered_lots": 485,
+        "sold_lots": 373,
+        "qty_offered": 1097245,
+        "qty_sold": 865946,
+        "avg_prc": 1.92
+    },
+    {
+        "year": 2025,
+        "sale": 13,
+        "offered_lots": 490,
+        "sold_lots": 456,
+        "qty_offered": 1152573,
+        "qty_sold": 1065777,
+        "avg_prc": 1.91
+    },
+    {
+        "year": 2025,
+        "sale": 14,
+        "offered_lots": 481,
+        "sold_lots": 436,
+        "qty_offered": 1085696,
+        "qty_sold": 1005002,
+        "avg_prc": 2.02
+    },
+    {
+        "year": 2025,
+        "sale": 15,
+        "offered_lots": 466,
+        "sold_lots": 411,
+        "qty_offered": 1104922,
+        "qty_sold": 975092,
+        "avg_prc": 1.98
+    },
+    {
+        "year": 2025,
+        "sale": 16,
+        "offered_lots": 444,
+        "sold_lots": 388,
+        "qty_offered": 989940,
+        "qty_sold": 891122,
+        "avg_prc": 1.94
+    },
+    {
+        "year": 2025,
+        "sale": 17,
+        "offered_lots": 494,
+        "sold_lots": 410,
+        "qty_offered": 1157742,
+        "qty_sold": 945502,
+        "avg_prc": 1.91
+    },
+    {
+        "year": 2025,
+        "sale": 18,
+        "offered_lots": 521,
+        "sold_lots": 475,
+        "qty_offered": 1195644,
+        "qty_sold": 1100926,
+        "avg_prc": 1.93
+    },
+    {
+        "year": 2025,
+        "sale": 19,
+        "offered_lots": 481,
+        "sold_lots": 431,
+        "qty_offered": 1134524,
+        "qty_sold": 1018662,
+        "avg_prc": 1.9
+    },
+    {
+        "year": 2025,
+        "sale": 20,
+        "offered_lots": 501,
+        "sold_lots": 434,
+        "qty_offered": 1136053,
+        "qty_sold": 990675,
+        "avg_prc": 1.89
+    },
+    {
+        "year": 2025,
+        "sale": 21,
+        "offered_lots": 471,
+        "sold_lots": 410,
+        "qty_offered": 1152304,
+        "qty_sold": 1005812,
+        "avg_prc": 1.89
+    },
+    {
+        "year": 2025,
+        "sale": 22,
+        "offered_lots": 473,
+        "sold_lots": 420,
+        "qty_offered": 1082764,
+        "qty_sold": 979030,
+        "avg_prc": 1.98
+    },
+    {
+        "year": 2025,
+        "sale": 23,
+        "offered_lots": 562,
+        "sold_lots": 524,
+        "qty_offered": 1282408,
+        "qty_sold": 1188986,
+        "avg_prc": 1.94
+    },
+    {
+        "year": 2025,
+        "sale": 24,
+        "offered_lots": 519,
+        "sold_lots": 451,
+        "qty_offered": 1199356,
+        "qty_sold": 1081990,
+        "avg_prc": 1.91
+    },
+    {
+        "year": 2025,
+        "sale": 25,
+        "offered_lots": 446,
+        "sold_lots": 387,
+        "qty_offered": 1083040,
+        "qty_sold": 955358,
+        "avg_prc": 1.93
+    },
+    {
+        "year": 2025,
+        "sale": 26,
+        "offered_lots": 507,
+        "sold_lots": 469,
+        "qty_offered": 1170289,
+        "qty_sold": 1099974,
+        "avg_prc": 1.9
+    },
+    {
+        "year": 2025,
+        "sale": 27,
+        "offered_lots": 505,
+        "sold_lots": 454,
+        "qty_offered": 1202622,
+        "qty_sold": 1068688,
+        "avg_prc": 1.89
+    },
+    {
+        "year": 2025,
+        "sale": 28,
+        "offered_lots": 465,
+        "sold_lots": 236,
+        "qty_offered": 1047481,
+        "qty_sold": 518840,
+        "avg_prc": 1.8
+    }
+]

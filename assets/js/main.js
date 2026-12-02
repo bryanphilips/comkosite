@@ -283,7 +283,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* Init after DOM */
   document.addEventListener('DOMContentLoaded', () => {
-    console.log('[Combrok] DOMContentLoaded');
     initNavbarShadow();
     initMenus();
     initHeroCarousel();
@@ -291,6 +290,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initStatsFloat();
     initReveal();
     initSustainabilityAwards();
-    console.log('[Combrok] Init complete');
   });
 })();

@@ -1,0 +1,9 @@
+.git
+.env
+.DS_Store
+vendor
+documentation
+invoices
+_backups
+_to_delete
+deploy

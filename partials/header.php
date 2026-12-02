@@ -1,87 +1,56 @@
 <?php
-/* partials/header.php — UPDATED (better spacing: menu closer to logo, CTA right) */
-$current = $_GET['p'] ?? 'home';
+/* partials/header.php — floating glass navigation (2026 redesign).
+   Desktop: a frosted pill that floats over the page. Mobile: the same
+   links in a Bootstrap offcanvas drawer (#mainNav, used by main.js). */
+$current = $GLOBALS['CURRENT_PAGE'] ?? 'home';
 
 $tabs = [
-  'about'          => 'About',
+  'home'           => 'Home',
   'services'       => 'Services',
-  'auctions'       => 'Auctions',
   'products'       => 'Products',
   'market-reports' => 'Market Reports',
   'events'         => 'Events',
-  'sustainability' => 'Sustainability',
-  'enquiry'        => 'Enquiry'
+  'enquiry'        => 'Contact',
 ];
 ?>
-<nav class="navbar navbar-expand-lg bg-white navbar-light fixed-top premium-navbar">
-  <div class="container wrap">
+<header class="gnav" id="siteNav">
+  <div class="gnav__bar">
 
-    <!-- Brand -->
-    <a class="navbar-brand d-flex align-items-center gap-2" href="/?p=home" aria-label="Combrok Home">
-      <img src="/assets/img/logo.png" alt="Combrok Logo" class="rounded-10 brand-float"
-           onerror="this.src='/assets/img/hero-1.jpg'">
-      <span class="fw-bold d-none d-lg-inline"></span>
+    <a class="gnav__brand" href="<?= page_url('home') ?>" aria-label="Combrok Limited home">
+      <span class="gnav__logo"><img src="/assets/img/logo.png" alt="" width="40" height="40"></span>
+      <span class="gnav__name">Combrok<small>Tea Brokers · Since 1978</small></span>
     </a>
 
-    <!-- Toggler -->
-    <button class="navbar-toggler border-0 shadow-none" type="button"
-            data-bs-toggle="offcanvas" data-bs-target="#mainNav"
-            aria-controls="mainNav" aria-label="Open menu">
-      <span class="navbar-toggler-icon"></span>
+    <nav class="gnav__links" aria-label="Main">
+      <?php foreach ($tabs as $slug => $label): $on = $current === $slug; ?>
+        <a class="gnav__link<?= $on ? ' is-active' : '' ?>" href="<?= page_url($slug) ?>"<?= $on ? ' aria-current="page"' : '' ?>><?= $label ?></a>
+      <?php endforeach; ?>
+    </nav>
+
+    <a class="gbtn gbtn--primary gnav__cta<?= $current === 'private-sale' ? ' is-active' : '' ?>" href="<?= page_url('private-sale') ?>">
+      Private Sale
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+
+    <button class="gnav__toggle" type="button" data-bs-toggle="offcanvas" data-bs-target="#mainNav" aria-controls="mainNav" aria-label="Open menu">
+      <span></span><span></span><span></span>
     </button>
-
-    <!-- Offcanvas / Desktop Nav -->
-    <div class="offcanvas offcanvas-end premium-offcanvas" tabindex="-1" id="mainNav" aria-labelledby="mainNavLabel">
-
-      <!-- Mobile header -->
-      <div class="offcanvas-header">
-        <h5 class="offcanvas-title fw-bold" id="mainNavLabel">Menu</h5>
-        <button type="button" class="btn-close shadow-none" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-      </div>
-
-      <div class="offcanvas-body">
-        <!-- ✅ NOTE: removed ms-auto so CSS can position menu close to logo (desktop) -->
-        <ul class="navbar-nav align-items-lg-center">
-
-          <!-- Home link (burger only) -->
-          <li class="nav-item d-lg-none">
-            <a class="nav-link px-3 py-2 premium-link <?= $current==='home'?'active':'' ?>"
-               href="/?p=home" aria-label="Home">Home</a>
-          </li>
-
-          <?php foreach ($tabs as $slug => $label):
-            $active = ($current === $slug) ? 'active' : '';
-            $aria   = ($current === $slug) ? 'aria-current="page"' : '';
-          ?>
-            <li class="nav-item">
-              <a class="nav-link px-3 py-2 premium-link <?= $active ?>"
-                 href="/?p=<?= $slug ?>" <?= $aria ?>><?= $label ?></a>
-            </li>
-          <?php endforeach; ?>
-
-          <!-- CTA -->
-          <li class="nav-item">
-            <a class="btn btn-sm btn-brand nav-cta <?= $current==='private-sale'?'active':'' ?>"
-               href="/?p=private-sale">Private Sale</a>
-          </li>
-
-        </ul>
-      </div>
-    </div>
-
   </div>
-</nav>
+</header>
 
-<!-- Fixed Mini Ribbon -->
-<div class="mini-ribbon">
-  <div class="wrap d-flex align-items-center gap-2 w-100">
-    <strong class="text-white" style="margin-left:2px">Combrok Limited</strong>
-    <div id="ribbonRotator" class="ribbon-rotator flex-grow-1">
-      <div class="ribbon-msg">Where agility meets adaptability.</div>
-      <div class="ribbon-msg">Empowering Tea Producers &amp; Buyers.</div>
-      <div class="ribbon-msg">Trusted auction representation, sampling &amp; market intelligence.</div>
-      <div class="ribbon-msg">Delivering excellence through integrity and innovation.</div>
-      <div class="ribbon-msg">🏆 Winner: Best Broker (Highest Priced) — 2024</div>
-    </div>
+<!-- Mobile drawer -->
+<div class="offcanvas offcanvas-end gdrawer" tabindex="-1" id="mainNav" aria-labelledby="mainNavLabel">
+  <div class="offcanvas-header">
+    <span class="gdrawer__title" id="mainNavLabel">Menu</span>
+    <button type="button" class="btn-close btn-close-white shadow-none" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body">
+    <nav class="gdrawer__links" aria-label="Mobile">
+      <?php foreach ($tabs as $slug => $label): $on = $current === $slug; ?>
+        <a class="nav-link<?= $on ? ' is-active' : '' ?>" href="<?= page_url($slug) ?>"<?= $on ? ' aria-current="page"' : '' ?>><?= $label ?></a>
+      <?php endforeach; ?>
+    </nav>
+    <a class="btn gbtn gbtn--primary w-100 mt-4" href="<?= page_url('private-sale') ?>">Private Sale</a>
+    <p class="gdrawer__foot">Mombasa Tea Auction · Since 1978</p>
   </div>
 </div>

@@ -20,7 +20,7 @@
 }
 .hero-contact .overlay{
   position:absolute; inset:0;
-  background:linear-gradient(135deg,rgba(10,78,115,.88),rgba(33,140,207,.55));
+  background:linear-gradient(135deg,rgba(10,78,115,.88),rgba(33,140,207,.55),rgba(18,216,224,.35));
 }
 .hero-contact .wrap{
   position:relative;
@@ -161,8 +161,8 @@ textarea:invalid.touched ~ .invalid-feedback{
   transition:all .2s ease;
   text-decoration:none;
 }
-.btn.btn-brand{ background:var(--brand); color:#fff; }
-.btn.btn-brand:hover{ filter:brightness(.97); }
+.btn.btn-brand{ background:var(--grad-brand, linear-gradient(135deg,#0A4E73,#218CCF,#12D8E0)); color:#fff; box-shadow:0 10px 22px rgba(33,140,207,.22); transition:transform .18s ease, box-shadow .18s ease, filter .18s ease; }
+.btn.btn-brand:hover{ transform:translateY(-2px); box-shadow:var(--glow-electric, 0 0 0 1px rgba(18,216,224,.18), 0 18px 40px rgba(18,216,224,.16)); }
 .btn.btn-outline-secondary{
   border:1px solid var(--border);
   color:var(--brand-dark);
@@ -196,6 +196,38 @@ textarea:invalid.touched ~ .invalid-feedback{
 
 @keyframes spin{
   to{ transform:rotate(360deg); stroke-dashoffset:0; }
+}
+
+/* Consent checkbox (privacy/consent confirmation before submit) */
+.form-check{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-start;
+  gap:10px 12px;
+  padding-left:0;
+  margin:20px 0 16px;
+}
+.form-check-input{
+  margin:3px 0 0;
+  flex:0 0 auto;
+  width:1.15em;
+  height:1.15em;
+  cursor:pointer;
+  accent-color:var(--brand);
+}
+.form-check-label{
+  flex:1 1 auto;
+  min-width:0;
+  font-weight:500;
+  color:#4b5d6c;
+  line-height:1.55;
+  font-size:.95rem;
+  cursor:pointer;
+}
+.form-check .invalid-feedback{
+  flex-basis:100%;
+  margin:2px 0 0;
+  padding-left:calc(1.15em + 12px);
 }
 
 /* Recaptcha */

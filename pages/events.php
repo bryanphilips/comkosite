@@ -1,10 +1,4 @@
-<section class="page-head hero-banner">
-  <div class="overlay"></div>
-  <div class="wrap">
-    <h1>Calendar of Events</h1>
-    <p class="sub-title">Stay Updated on Trade, Auction & Networking Highlights</p>
-  </div>
-</section>
+<?php require_once __DIR__ . '/../partials/page-hero.php'; page_hero('Calendar of Events', 'Upcoming auctions, trade forums and networking sessions across the tea calendar.', '', 'homepg1'); ?>
 
 <section class="wrap pad events-section">
   <!-- The calendar will be auto-rendered here -->
@@ -12,8 +6,7 @@
 </section>
 
 <!-- CSS + JS -->
-<link rel="stylesheet" href="/assets/css/events.css">
-<script defer src="/assets/js/events.js"></script>
+<script defer src="<?= asset_url('/assets/js/events.js') ?>"></script>
 
 <script>
 document.addEventListener("DOMContentLoaded", () => {

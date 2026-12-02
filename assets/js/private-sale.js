@@ -28,14 +28,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (reqNode) {
       reqWidgetId = grecaptcha.render(reqNode, {
         sitekey: window.RECAPTCHA_SITE_KEY,
-        callback: () => { reqBtn.disabled = false; },
+        callback: () => { reqBtn.disabled = !(reqForm.checkValidity() && reqTableValid()); },
         'expired-callback': () => { reqBtn.disabled = true; }
       });
     }
     if (offNode) {
       offWidgetId = grecaptcha.render(offNode, {
         sitekey: window.RECAPTCHA_SITE_KEY,
-        callback: () => { offBtn.disabled = false; },
+        callback: () => { offBtn.disabled = !(offForm.checkValidity() && tableValid()); },
         'expired-callback': () => { offBtn.disabled = true; }
       });
     }
@@ -54,8 +54,8 @@ document.addEventListener('DOMContentLoaded', () => {
       hideAlert();
       // disable buttons until valid/solved
       if (tab === 'request') {
-        reqBtn.disabled = (reqWidgetId !== null); // if recaptcha present keep disabled until solved
-        if (reqWidgetId === null) reqBtn.disabled = !reqForm.checkValidity();
+        reqBtn.disabled = (reqWidgetId !== null);
+        if (reqWidgetId === null) reqBtn.disabled = !reqForm.checkValidity() || !reqTableValid();
       } else {
         offBtn.disabled = (offWidgetId !== null);
         if (offWidgetId === null) offBtn.disabled = !offForm.checkValidity() || !tableValid();
@@ -84,11 +84,64 @@ document.addEventListener('DOMContentLoaded', () => {
   const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 
   // ===================== REQUEST FORM =====================
-  reqForm.addEventListener('input', () => {
-    if (reqWidgetId === null) reqBtn.disabled = !reqForm.checkValidity();
-  });
+  const reqTableBody = document.querySelector('#ps-request-table tbody');
+  const reqAddRowBtn = document.getElementById('ps-req-add-row');
+
+  function newReqRow(values = {}) {
+    const uid = Math.random().toString(36).slice(2, 8);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input id="reqgmark_${uid}" name="gardenMark[]" placeholder="e.g., KERICHO AA (optional)" aria-labelledby="reqgmark_${uid}"></td>
+      <td><input id="reqgrade_${uid}" name="grade[]" required placeholder="e.g., BP1 / PF1 / OP" aria-labelledby="reqgrade_${uid}"></td>
+      <td><input id="reqpkgs_${uid}" name="packages[]" placeholder="e.g., 50 bags @ 50kg (optional)" aria-labelledby="reqpkgs_${uid}"></td>
+      <td><input id="reqnet_${uid}" name="netWeight[]" type="number" min="1" step="0.01" required placeholder="e.g., 2500" aria-labelledby="reqnet_${uid}"></td>
+      <td><button type="button" class="row-del" aria-label="Remove row">Remove</button></td>
+    `;
+    const keys = ['gardenMark','grade','packages','netWeight'];
+    keys.forEach((k,i) => {
+      const el = tr.querySelectorAll('input')[i];
+      if (values[k] != null) el.value = values[k];
+    });
+
+    tr.querySelector('.row-del').addEventListener('click', () => {
+      tr.remove();
+      if (!reqTableBody.children.length) addReqRow();
+      if (reqWidgetId === null) reqBtn.disabled = !reqForm.checkValidity() || !reqTableValid();
+    });
+
+    reqTableBody.appendChild(tr);
+  }
+  function addReqRow(v){ newReqRow(v); }
+  reqAddRowBtn.addEventListener('click', () => addReqRow());
+  addReqRow(); // initial row
+
+  function reqTableValid() {
+    // Only grade + netWeight are required per row; gardenMark/packages are optional.
+    const rows = reqTableBody.querySelectorAll('tr');
+    if (!rows.length) return false;
+    for (const tr of rows) {
+      const grade = tr.querySelector('input[name="grade[]"]');
+      const net   = tr.querySelector('input[name="netWeight[]"]');
+      if (!grade.value.trim() || !net.value.trim()) return false;
+    }
+    return true;
+  }
+
+  function updateReqBtn() {
+    const validNow = reqForm.checkValidity() && reqTableValid();
+    if (reqWidgetId === null) {
+      reqBtn.disabled = !validNow;
+    } else if (window.grecaptcha && grecaptcha.getResponse(reqWidgetId)) {
+      reqBtn.disabled = !validNow;
+    } else {
+      reqBtn.disabled = true;
+    }
+  }
+  reqForm.addEventListener('input', updateReqBtn);
   reqForm.addEventListener('reset', () => {
     hideAlert();
+    reqTableBody.innerHTML = '';
+    addReqRow();
     if (reqWidgetId !== null && window.grecaptcha) {
       grecaptcha.reset(reqWidgetId);
       reqBtn.disabled = true;
@@ -101,22 +154,38 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     hideAlert();
 
+    if (!reqForm.checkValidity() || !reqTableValid()) {
+      showAlert(false, 'Please fill the required fields, complete each line, and confirm your consent.');
+      return;
+    }
+
+    // collect rows
+    const rows = [];
+    reqTableBody.querySelectorAll('tr').forEach(tr => {
+      rows.push({
+        gardenMark: tr.querySelector('input[name="gardenMark[]"]').value.trim(),
+        grade:      tr.querySelector('input[name="grade[]"]').value.trim(),
+        packages:   tr.querySelector('input[name="packages[]"]').value.trim(),
+        netWeight:  tr.querySelector('input[name="netWeight[]"]').value.trim(),
+      });
+    });
+
     const fd = new FormData(reqForm);
-    const data = Object.fromEntries(fd.entries());
+    const base = Object.fromEntries(fd.entries());
     const teaTypes = [];
     reqForm.querySelectorAll('input[name="teaTypes[]"]:checked').forEach(c => teaTypes.push(c.value));
-    data.teaTypes = teaTypes;
 
-    // sanitize
-    data.name       = (data.name || '').trim();
-    data.phone      = (data.phone || '').trim();
-    data.email      = (data.email || '').trim();
-    data.gardenMark = (data.gardenMark || '').trim();
-    data.grade      = (data.grade || '').trim();
-    data.packages   = (data.packages || '').trim();
-    data.netWeight  = (data.netWeight || '').trim();
+    const data = {
+      name:  (base.name || '').trim(),
+      phone: (base.phone || '').trim(),
+      email: (base.email || '').trim(),
+      teaTypes,
+      rows,
+      csrf:  base.csrf || '',
+      hp:    base.hp || ''
+    };
 
-    if (!data.name || !data.phone || !emailOk(data.email) || !data.grade || !data.netWeight || !teaTypes.length) {
+    if (!data.name || !data.phone || !emailOk(data.email) || !teaTypes.length || !rows.length) {
       showAlert(false, 'Please fill the required fields and select at least one tea type.');
       return;
     }
@@ -138,8 +207,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const out = await res.json().catch(() => ({}));
       if (!res.ok || !out.success) throw new Error(out.error || 'Failed to submit request.');
 
-      showAlert(true, '✅ Thank you — your private sale request has been submitted!');
+      showAlert(true, '✅ Thank you, your private sale request has been submitted!');
       reqForm.reset();
+      reqTableBody.innerHTML = '';
+      addReqRow();
       if (reqWidgetId !== null && window.grecaptcha) {
         grecaptcha.reset(reqWidgetId);
         reqBtn.disabled = true;
@@ -208,7 +279,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   offForm.addEventListener('input', () => {
-    if (offWidgetId === null) offBtn.disabled = !offForm.checkValidity() || !tableValid();
+    const validNow = offForm.checkValidity() && tableValid();
+    if (offWidgetId === null) {
+      offBtn.disabled = !validNow;
+    } else if (window.grecaptcha && grecaptcha.getResponse(offWidgetId)) {
+      offBtn.disabled = !validNow;
+    } else {
+      offBtn.disabled = true;
+    }
   });
 
   offForm.addEventListener('reset', () => {
@@ -283,7 +361,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const out = await res.json().catch(() => ({}));
       if (!res.ok || !out.success) throw new Error(out.error || 'Failed to send offer.');
 
-      showAlert(true, '✅ Thank you — your private sale offer has been sent!');
+      showAlert(true, '✅ Thank you, your private sale offer has been sent!');
       offForm.reset();
       tableBody.innerHTML = '';
       addRow();

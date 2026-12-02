@@ -1,14 +1,8 @@
 <?php
 /* pages/products.php — premium, filterable Tea Varieties */
 ?>
-<link rel="stylesheet" href="/assets/css/products.css">
 
-<section class="page-head">
-  <div class="wrap">
-    <h1>Tea Varieties</h1>
-    <p class="muted">We curate and market a broad portfolio—CTC black, Orthodox, green and specialty teas—supported by clear grades, tasting notes, and market positioning.</p>
-  </div>
-</section>
+<?php require_once __DIR__ . '/../partials/page-hero.php'; page_hero('Tea Varieties', 'A broad portfolio of CTC black, Orthodox, green and speciality teas, backed by clear grades, tasting notes and market positioning.', '', 'plantation-4'); ?>
 
 <!-- ===== Product Cards ===== -->
 <section class="wrap pad">
@@ -18,15 +12,15 @@
     <article class="tea-card" data-tags="ctc">
       <div class="media">
         <div class="ratio ratio-16x9">
-          <?php pictureTag('black_ctc','CTC Black'); ?>
+          <?php pictureTag('black_ctc', 'CTC black tea samples', '(min-width: 992px) 560px, 100vw'); ?>
         </div>
       </div>
       <div class="body">
         <h3>CTC Black</h3>
-        <p class="lead">Our core auction workhorse—clean, bright liquors with brisk cup and good color.</p>
+        <p class="lead">Our core auction workhorse: clean, bright liquors with brisk cup and good colour.</p>
         <ul class="bullets">
-          <li><strong>Common Grades:</strong> BP1, PF1, PD, Dust1</li>
-          <li><strong>Typical Profile:</strong> Bright, brisk, colory; blends well; strong with milk.</li>
+          <li><strong>Common Grades:</strong> BP1, PF1, PD, D1, PF, FNGS, DUST, BMF</li>
+          <li><strong>Typical Profile:</strong> Bright, brisk, coloury; blends well; strong with milk.</li>
           <li><strong>Use Cases:</strong> Mainstream blends, retail packs, food-service.</li>
         </ul>
       </div>
@@ -36,7 +30,7 @@
     <article class="tea-card" data-tags="orthodox">
       <div class="media">
         <div class="ratio ratio-16x9">
-          <?php pictureTag('orthodox_black','Orthodox Black'); ?>
+          <?php pictureTag('orthodox_black', 'Orthodox black tea leaf and liquor'); ?>
         </div>
       </div>
       <div class="body">
@@ -45,7 +39,7 @@
         <ul class="bullets">
           <li><strong>Common Grades:</strong> Large, Medium, Medium, Broken, Fannings, secondary</li>
           <li><strong>Typical Profile:</strong> Aromatic, layered, bright liquor; origin-specific nuance.</li>
-          <li><strong>Use Cases:</strong> Specialty retail, premium blends, direct market programs.</li>
+          <li><strong>Use Cases:</strong> Speciality retail, premium blends, direct market programmes.</li>
         </ul>
       </div>
     </article>
@@ -54,12 +48,12 @@
     <article class="tea-card" data-tags="green">
       <div class="media">
         <div class="ratio ratio-16x9">
-          <?php pictureTag('green_tea','Green Tea'); ?>
+          <?php pictureTag('green_tea', 'Green tea leaf and infusion'); ?>
         </div>
       </div>
       <div class="body">
         <h3>Green Tea</h3>
-        <p class="lead">Clean, fresh greens—pan-fired or steamed styles—with grassy to chestnut notes.</p>
+        <p class="lead">Clean, fresh greens, pan-fired or steamed, with grassy to chestnut notes.</p>
         <ul class="bullets">
           <li><strong>Styles:</strong> Gunpowder, Sencha-style, Fannings</li>
           <li><strong>Typical Profile:</strong> Light body, vegetal, sweet finish; low astringency when well-made.</li>
@@ -68,16 +62,16 @@
       </div>
     </article>
 
-    <!-- SPECIALTY -->
+    <!-- SPECIALITY -->
     <article class="tea-card" data-tags="specialty">
       <div class="media">
         <div class="ratio ratio-16x9">
-          <?php pictureTag('speciality_image','Specialty Tea'); ?>
+          <?php pictureTag('speciality_image', 'Speciality and limited-lot teas'); ?>
         </div>
       </div>
       <div class="body">
-        <h3>Specialty & Limited Lots</h3>
-        <p class="lead">Distinctive offerings—white, oolong, purple, seasonal marks—curated for connoisseurs.</p>
+        <h3>Speciality &amp; Limited Lots</h3>
+        <p class="lead">Distinctive offerings such as white, oolong, purple and seasonal marks, curated for connoisseurs.</p>
         <ul class="bullets">
           <li><strong>Examples:</strong> White (silver tips), Oolong, Purple, Hand-made orthodox styles</li>
           <li><strong>Typical Profile:</strong> Unique aromatics, delicate liquor, high cup clarity.</li>
@@ -94,7 +88,7 @@
   <div class="card shadow-soft">
     <h2 class="center">Tea Grade Glossary</h2>
     <p class="muted center">
-      A comprehensive guide to the tea grades marketed and traded through Combrok — reflecting both CTC and Orthodox manufacture.
+      A comprehensive guide to the tea grades marketed and traded through Combrok, reflecting both CTC and Orthodox manufacture.
     </p>
 
     <div class="grade-table-wrap">
@@ -111,146 +105,146 @@
           <!-- ==================== -->
           <!-- CTC MAIN GRADES -->
           <!-- ==================== -->
-          <tr class="section"><td colspan="3">CTC Black — Main Grades</td></tr>
+          <tr class="section"><td colspan="3">CTC Black: Main Grades</td></tr>
           <tr>
             <td><span class="badge ctc">CTC</span> Main</td>
             <td><strong>BP1</strong></td>
-            <td><strong>Broken Pekoe 1</strong> — large even leaf particles producing bright, brisk, full-bodied liquor with clean aroma.</td>
+            <td><strong>Broken Pekoe 1</strong>: large even leaf particles producing bright, brisk, full-bodied liquor with clean aroma.</td>
           </tr>
           <tr>
             <td><span class="badge ctc">CTC</span> Main</td>
             <td><strong>PF1</strong></td>
-            <td><strong>Pekoe Fanning 1</strong> — granular leaf size, bright color, brisk liquor, and balanced flavor; most common CTC auction grade.</td>
+            <td><strong>Pekoe Fanning 1</strong>: granular leaf size, bright colour, brisk liquor, and balanced flavour; most common CTC auction grade.</td>
           </tr>
           <tr>
             <td><span class="badge ctc">CTC</span> Main</td>
             <td><strong>PD</strong></td>
-            <td><strong>Pekoe Dust</strong> — fine broken particles giving deep color, strong flavor; ideal for milk teas.</td>
+            <td><strong>Pekoe Dust</strong>: fine broken particles giving deep colour, strong flavour; ideal for milk teas.</td>
           </tr>
           <tr>
             <td><span class="badge ctc">CTC</span> Main</td>
             <td><strong>Dust 1</strong></td>
-            <td><strong>Dust 1</strong> — very fine particles offering quick extraction, thick cup, and dark liquor; widely used in tea bags.</td>
+            <td><strong>Dust 1</strong>: very fine particles offering quick extraction, thick cup, and dark liquor; widely used in tea bags.</td>
           </tr>
 
           <!-- ==================== -->
           <!-- CTC SECONDARY GRADES -->
           <!-- ==================== -->
-          <tr class="section"><td colspan="3">CTC Black — Secondary Grades</td></tr>
+          <tr class="section"><td colspan="3">CTC Black: Secondary Grades</td></tr>
           <tr>
             <td><span class="badge ctc">CTC</span> Secondary</td>
             <td><strong>BMF / BMF1 / BMFD</strong></td>
-            <td><strong>Broken Mixed Fannings / Broken Mixed Fannings 1 / Broken Mixed Fannings Dust</strong> — dusty by-products adding body and color to blends.</td>
+            <td><strong>Broken Mixed Fannings / Broken Mixed Fannings 1 / Broken Mixed Fannings Dust</strong>: dusty by-products adding body and colour to blends.</td>
           </tr>
           <tr>
             <td><span class="badge ctc">CTC</span> Secondary</td>
             <td><strong>BP / BP2</strong></td>
-            <td><strong>Broken Pekoe / Broken Pekoe 2</strong> — slightly larger broken leaf producing medium body and soft liquor.</td>
+            <td><strong>Broken Pekoe / Broken Pekoe 2</strong>: slightly larger broken leaf producing medium body and soft liquor.</td>
           </tr>
           <tr>
             <td><span class="badge ctc">CTC</span> Secondary</td>
             <td><strong>DUST / DUST2</strong></td>
-            <td><strong>Dust / Dust 2</strong> — extremely fine cut giving brisk, colory cup; ideal for fast infusion blends.</td>
+            <td><strong>Dust / Dust 2</strong>: extremely fine cut giving brisk, coloury cup; ideal for fast infusion blends.</td>
           </tr>
           <tr>
             <td><span class="badge ctc">CTC</span> Secondary</td>
             <td><strong>FNGS / FNGS1 / FNGS2</strong></td>
-            <td><strong>Fine Netted Grainy Secondary</strong> — fine granular grades producing thick, strong liquor and fast brew.</td>
+            <td><strong>Fine Netted Grainy Secondary</strong>: fine granular grades producing thick, strong liquor and fast brew.</td>
           </tr>
           <tr>
             <td><span class="badge ctc">CTC</span> Secondary</td>
             <td><strong>PD2</strong></td>
-            <td><strong>Pekoe Dust 2</strong> — finer version of PD with brisk, intense liquor suited to high-speed infusion.</td>
+            <td><strong>Pekoe Dust 2</strong>: finer version of PD with brisk, intense liquor suited to high-speed infusion.</td>
           </tr>
           <tr>
             <td><span class="badge ctc">CTC</span> Secondary</td>
             <td><strong>PF / PF2</strong></td>
-            <td><strong>Pekoe Fanning / Pekoe Fanning 2</strong> — slightly coarser fannings giving balanced cup brightness and color.</td>
+            <td><strong>Pekoe Fanning / Pekoe Fanning 2</strong>: slightly coarser fannings giving balanced cup brightness and colour.</td>
           </tr>
 
           <!-- ==================== -->
           <!-- ORTHODOX MAIN GRADES -->
           <!-- ==================== -->
-          <tr class="section"><td colspan="3">Orthodox Black — Main Grades</td></tr>
+          <tr class="section"><td colspan="3">Orthodox Black: Main Grades</td></tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>OP / OP1</strong></td>
-            <td><strong>Orange Pekoe / Orange Pekoe 1</strong> — long, wiry leaf style yielding bright liquor and brisk, classic flavor.</td>
+            <td><strong>Orange Pekoe / Orange Pekoe 1</strong>: long, wiry leaf style yielding bright liquor and brisk, classic flavour.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>FOP</strong></td>
-            <td><strong>Flowery Orange Pekoe</strong> — long twisted leaf with tip; aromatic and well-balanced liquor.</td>
+            <td><strong>Flowery Orange Pekoe</strong>: long twisted leaf with tip; aromatic and well-balanced liquor.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>GFOP</strong></td>
-            <td><strong>Golden Flowery Orange Pekoe</strong> — tippy leaf giving light golden liquor with floral fragrance.</td>
+            <td><strong>Golden Flowery Orange Pekoe</strong>: tippy leaf giving light golden liquor with floral fragrance.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>TGFOP / TGFOP1</strong></td>
-            <td><strong>Tippy Golden Flowery Orange Pekoe / No. 1</strong> — high tip content; bright, refined liquor with excellent clarity.</td>
+            <td><strong>Tippy Golden Flowery Orange Pekoe / No. 1</strong>: high tip content; bright, refined liquor with excellent clarity.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>OPA</strong></td>
-            <td><strong>Orange Pekoe A</strong> — bold, open leaf grade producing mellow, soft liquor with mild astringency.</td>
+            <td><strong>Orange Pekoe A</strong>: bold, open leaf grade producing mellow, soft liquor with mild astringency.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>PEKOE / PEKOE1</strong></td>
-            <td><strong>Pekoe / Pekoe 1</strong> — tightly rolled, curly leaf; strong, full-bodied cup with pleasant grip.</td>
+            <td><strong>Pekoe / Pekoe 1</strong>: tightly rolled, curly leaf; strong, full-bodied cup with pleasant grip.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>BOP / BOP1</strong></td>
-            <td><strong>Broken Orange Pekoe / No. 1</strong> — even broken leaf; bright liquor and medium strength, excellent for blending.</td>
+            <td><strong>Broken Orange Pekoe / No. 1</strong>: even broken leaf; bright liquor and medium strength, excellent for blending.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>FBOP</strong></td>
-            <td><strong>Flowery Broken Orange Pekoe</strong> — broken leaf with golden tips; rich aroma and bright, brisk liquor.</td>
+            <td><strong>Flowery Broken Orange Pekoe</strong>: broken leaf with golden tips; rich aroma and bright, brisk liquor.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>FBOPF</strong></td>
-            <td><strong>Flowery Broken Orange Pekoe Fanning</strong> — finer tippy particles; aromatic, smooth, strong liquor.</td>
+            <td><strong>Flowery Broken Orange Pekoe Fanning</strong>: finer tippy particles; aromatic, smooth, strong liquor.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>FBOPFSP</strong></td>
-            <td><strong>Flowery Broken Orange Pekoe Fanning Special</strong> — highest tippy content; complex aroma, golden cup, premium lots.</td>
+            <td><strong>Flowery Broken Orange Pekoe Fanning Special</strong>: highest tippy content; complex aroma, golden cup, premium lots.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>GFBOP</strong></td>
-            <td><strong>Golden Flowery Broken Orange Pekoe</strong> — bright tippy leaf; flavorful liquor with lively character.</td>
+            <td><strong>Golden Flowery Broken Orange Pekoe</strong>: bright tippy leaf; flavourful liquor with lively character.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>GBOP</strong></td>
-            <td><strong>Golden Broken Orange Pekoe</strong> — larger broken leaf; colory, full-bodied cup with depth.</td>
+            <td><strong>Golden Broken Orange Pekoe</strong>: larger broken leaf; coloury, full-bodied cup with depth.</td>
           </tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Main</td>
             <td><strong>FP</strong></td>
-            <td><strong>Flowery Pekoe</strong> — rolled leaf with some tip; smooth liquor and light floral aroma.</td>
+            <td><strong>Flowery Pekoe</strong>: rolled leaf with some tip; smooth liquor and light floral aroma.</td>
           </tr>
 
           <!-- ==================== -->
           <!-- ORTHODOX SECONDARY -->
           <!-- ==================== -->
-          <tr class="section"><td colspan="3">Orthodox Black — Secondary Grades</td></tr>
+          <tr class="section"><td colspan="3">Orthodox Black: Secondary Grades</td></tr>
           <tr>
             <td><span class="badge ortho">Orthodox</span> Secondary</td>
             <td><strong>OR / ORL</strong></td>
-            <td><strong>Ordinary / Ordinary Leaf</strong> — factory-specific secondary orthodox grades, typically made from late infusions or off-sizes; liquor remains bright and drinkable.</td>
+            <td><strong>Ordinary / Ordinary Leaf</strong>: factory-specific secondary orthodox grades, typically made from late infusions or off-sizes; liquor remains bright and drinkable.</td>
           </tr>
            <tr>
             <td><span class="badge ortho">Orthodox</span> Secondary</td>
             <td><strong>BOPD</strong></td>
-            <td><strong>Broken Orange Pekoe Dust</strong> — Strong, fine broken leaf grade; quick infusing, bright coppery liquor, brisk cup.</td>
+            <td><strong>Broken Orange Pekoe Dust</strong>: Strong, fine broken leaf grade; quick infusing, bright coppery liquor, brisk cup.</td>
           </tr>
 
         </tbody>
@@ -263,10 +257,10 @@
   <div class="cta-row">
     <div>
       <h3>Looking for specific grades or marks?</h3>
-      <p class="muted">Tell us your target cup, blend spec, or price band—we’ll propose lots from current catalogues.</p>
+      <p class="muted">Tell us your target cup, blend spec, or price band; we’ll propose lots from current catalogues.</p>
     </div>
-    <a class="btn" href="/?p=contact">Talk to Our Tea Desk</a>
+    <a class="btn" href="<?= page_url('enquiry') ?>">Talk to Our Tea Desk</a>
   </div>
 </section>
 
-<script defer src="/assets/js/product.js"></script>
+<script defer src="<?= asset_url('/assets/js/product.js') ?>"></script>

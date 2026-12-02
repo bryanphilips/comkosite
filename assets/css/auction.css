@@ -165,7 +165,7 @@
 }
 
 .btn-download {
-  background: var(--brand, #218CCF);
+  background: var(--grad-brand, linear-gradient(135deg,#0A4E73,#218CCF,#12D8E0));
   color: #fff;
   font-weight: 700;
   display: inline-flex;
@@ -174,13 +174,13 @@
   padding: .6rem 1rem;
   border-radius: 999px;
   text-decoration: none;
-  transition: background .25s ease, transform .2s ease;
-  box-shadow: 0 3px 8px rgba(0,0,0,.08);
+  transition: transform .2s ease, box-shadow .2s ease;
+  box-shadow: 0 8px 20px rgba(33,140,207,.2);
 }
 
 .btn-download:hover {
-  background: var(--brand-dark, #0A4E73);
   transform: translateY(-1px);
+  box-shadow: var(--glow-electric, 0 0 0 1px rgba(18,216,224,.18), 0 18px 40px rgba(18,216,224,.16));
 }
 
 .btn-download svg {

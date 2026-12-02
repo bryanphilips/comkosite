@@ -1,28 +1,27 @@
-FROM php:8.2-apache
+# Local/containerised run of the site. Production (VPS) runs Nginx +
+# PHP-FPM 8.5 — this image tracks the same PHP major/minor so behaviour
+# (deprecations, extensions) matches.
+FROM php:8.5-apache
 
-# Enable Apache rewrite (nice for routing)
-RUN a2enmod rewrite
+# Apache modules used by .htaccess (clean URLs, security headers, caching, gzip)
+RUN a2enmod rewrite headers expires deflate
 
-# System deps + common PHP extensions (adjust as needed)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    git unzip zip curl \
-    libzip-dev \
+# zip is needed to read uploaded .xlsx market data; production php.ini defaults.
+RUN apt-get update && apt-get install -y --no-install-recommends unzip libzip-dev \
   && docker-php-ext-install zip \
+  && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+  && printf 'expose_php=Off\nupload_max_filesize=20M\npost_max_size=21M\n' > "$PHP_INI_DIR/conf.d/zz-comksite.ini" \
   && rm -rf /var/lib/apt/lists/*
 
-# --- Install Composer (official method: copy from composer image) ---
+# Allow .htaccess overrides in the docroot
+RUN sed -ri 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf
+
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
-# App code
 WORKDIR /var/www/html
-COPY . /var/www/html/
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader --no-scripts
 
-# (Optional) install PHP deps if you have composer.json
-RUN composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
-
-# (Optional) If you have a public/ folder, change DocumentRoot
-# RUN sed -i 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf
-# RUN sed -i 's!/var/www/!/var/www/html/public!g' /etc/apache2/apache2.conf
-
-# Permissions (optional, depends on your app)
-# RUN chown -R www-data:www-data /var/www/html
+COPY . .
+# The admin panel writes market data + schedule files here.
+RUN chown -R www-data:www-data assets/data

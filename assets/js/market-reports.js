@@ -1,831 +1,750 @@
-/* /assets/js/market-reports.js
-   - Supports BOTH JSON formats:
-     1) Array: [ {year,sale,...}, ... ]
-     2) Object: { broker_sale:[...]} / { auction_sales:[...] }
-   - KPI + Summary use Absorption (Qty Sold / Qty Offered)
-   - Combrok table reduced columns (6)
-   - Charts labeled (X/Y) + readable ticks (K/M/B)
-   - Quantity Sold Trend replaces Lots Sold Trend
-*/
+/**
+ * market-reports.js — Market Intelligence dashboard (2026 redesign)
+ *
+ * Reads the JSON files the admin panel writes and renders everything as
+ * dependency-free SVG:
+ *   assets/data/{ctc|orthodox}-{broker|auction}.json
+ *   assets/data/sale-highlights.json   (weekly market report)
+ *
+ * Views: tea (CTC/Orthodox) × source (Combrok / whole auction / compare),
+ * a year, and a sale range. KPIs use the selected range; trend charts show
+ * the full year with the range highlighted, so context is never lost.
+ * State lives in the URL query (?tea=ctc&src=broker&year=2025&from=1&to=28).
+ */
+(() => {
+  'use strict';
 
-document.addEventListener('DOMContentLoaded', () => {
-  // -----------------------------
-  // Elements (filters)
-  // -----------------------------
-  const yearEl    = document.getElementById('mr-year');
-  const fromEl    = document.getElementById('mr-sale-from');
-  const toEl      = document.getElementById('mr-sale-to');
-  const allSales  = document.getElementById('mr-all-sales');
-  const applyBtn  = document.getElementById('mr-apply');
-  const clearBtn  = document.getElementById('mr-clear');
-  const rangeLbl  = document.getElementById('mr-range-label');
+  const root = document.getElementById('mi');
+  if (!root) return;
 
-  // KPIs
-  const kpiCombrok = document.getElementById('mr-kpis-combrok');
-  const kpiAuction = document.getElementById('mr-kpis-auction');
-
-  // Summaries
-  const summaryCombrok = document.getElementById('mr-summary-combrok');
-  const summaryAuction = document.getElementById('mr-summary-auction');
-
-  // Table rows (Combrok)
-  const rowsCombrok = document.getElementById('mr-rows-combrok');
-
-  // Charts (Combrok)
-  const chartPriceTrendC  = document.getElementById('chart-price-trend-combrok');
-  const chartQtyStackedC  = document.getElementById('chart-qty-stacked-combrok');
-  const chartAbsorptionC  = document.getElementById('chart-sellthrough-combrok'); // keep id, label shows Absorption
-  const chartQtyTrendC    = document.getElementById('chart-lots-lines-combrok');  // reused id, now Quantity Sold Trend
-
-  // Charts (Auction)
-  const chartPriceTrendA  = document.getElementById('chart-price-trend-auction');
-  const chartQtyStackedA  = document.getElementById('chart-qty-stacked-auction');
-  const chartAbsorptionA  = document.getElementById('chart-sellthrough-auction');
-  const chartQtyTrendA    = document.getElementById('chart-lots-lines-auction');
-
-  // Tabs
-  const tabs = document.querySelectorAll('.mr-tab');
-  const panelCombrok = document.getElementById('panel-combrok');
-  const panelAuction = document.getElementById('panel-auction');
-
-  function setActive(tabKey){
-    tabs.forEach(btn => {
-      const active = btn.dataset.mrTab === tabKey;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', active ? 'true' : 'false');
-      btn.tabIndex = active ? 0 : -1;
-    });
-
-    const isCombrok = tabKey === 'combrok';
-    if (panelCombrok && panelAuction) {
-      panelCombrok.hidden = !isCombrok;
-      panelAuction.hidden = isCombrok;
-      panelCombrok.classList.toggle('active', isCombrok);
-      panelAuction.classList.toggle('active', !isCombrok);
-    }
-  }
-  tabs.forEach(btn => btn.addEventListener('click', () => setActive(btn.dataset.mrTab)));
-  setActive('combrok');
-
-  // -----------------------------
-  // Data sources
-  // -----------------------------
-  const DATA_SOURCES = {
-    broker:  '/assets/data/broker.json',
-    auction: '/assets/data/auction.json'
-  };
-
-  // -----------------------------
-  // Helpers
-  // -----------------------------
-  const num = (v, fallback = 0) => {
-    const x = parseFloat(String(v ?? '').replace(/,/g,''));
-    return Number.isFinite(x) ? x : fallback;
-  };
-
-  const fmtInt = (n) => Math.round(Number(n) || 0).toLocaleString('en-KE');
-  const fmtUsd = (n) => `${Number(n || 0).toFixed(2)}`;
-  const fmtPct = (n) => `${Number(n || 0).toFixed(1)}%`;
-
-  // Short format for big numbers (K/M/B)
+  /* ---------------- constants & helpers ---------------- */
+  const C = { combrok: '#1f7fc2', auction: '#5e9e2f', prior: '#9aabb6', offered: '#c3d6e3', up: '#1f7fc2', down: '#c2603a' };
+  const SRC_LABEL = { broker: 'Combrok', auction: 'Mombasa Auction', compare: 'Combrok vs auction' };
+  const TEA_LABEL = { ctc: 'CTC', orthodox: 'Orthodox' };
   const fmtShort = (n) => {
-    const x = Number(n) || 0;
-    const abs = Math.abs(x);
-
-    if (abs >= 1_000_000_000) return `${(x / 1_000_000_000).toFixed(2)}B`;
-    if (abs >= 1_000_000)     return `${(x / 1_000_000).toFixed(2)}M`;
-    if (abs >= 1_000)         return `${(x / 1_000).toFixed(0)}K`;
-    return `${Math.round(x)}`;
+    const a = Math.abs(n);
+    if (a >= 1e6) return `${(n / 1e6).toFixed(a >= 1e8 ? 0 : 2)}M`;
+    if (a >= 1e3) return `${(n / 1e3).toFixed(a >= 1e5 ? 0 : 1)}K`;
+    return `${Math.round(n)}`;
+  };
+  const METRIC = {
+    price: { title: 'Average price by sale', sub: 'USD per kg', get: (r) => r.price, fmt: (v) => `$${v.toFixed(2)}`, axis: (v) => `$${v.toFixed(2)}` },
+    sold:  { title: 'Volume sold by sale', sub: 'Kilograms', get: (r) => r.qtySold, fmt: (v) => `${fmtShort(v)} kg`, axis: (v) => fmtShort(v) },
+    abs:   { title: 'Absorption by sale', sub: 'Share of offered kilos that sold', get: (r) => r.abs, fmt: (v) => `${v.toFixed(1)}%`, axis: (v) => `${Math.round(v)}%` },
+  };
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const fmtInt = (n) => Math.round(n).toLocaleString('en-GB');
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}, parent) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
   };
 
-  const fmtKg = (n) => `${fmtInt(n)} kg`;
-  const fmtShortKg = (n) => `${fmtShort(n)} kg`;
+  /* ---------------- data ---------------- */
+  const data = { ctc: { broker: [], auction: [] }, orthodox: { broker: [], auction: [] } };
+  let highlights = [];
 
-  async function fetchJson(url) {
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
-    return res.json();
+  const normalize = (r) => {
+    const offered = num(r.qty_offered ?? r.qtyOfferedKg), sold = num(r.qty_sold ?? r.qtySoldKg);
+    return {
+      year: num(r.year), sale: num(r.sale ?? r.week),
+      lotsOffered: num(r.offered_lots ?? r.lotsOffered), lotsSold: num(r.sold_lots ?? r.lotsSold),
+      qtyOffered: offered, qtySold: sold,
+      price: num(r.avg_prc ?? r.avgPriceUsd),
+      abs: offered > 0 ? (sold / offered) * 100 : 0,
+    };
+  };
+  const loadJson = async (url) => {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) return [];
+      const j = await res.json();
+      return Array.isArray(j) ? j : (Array.isArray(j?.data) ? j.data : []);
+    } catch { return []; }
+  };
+
+  /* ---------------- state ---------------- */
+  const q = new URLSearchParams(location.search);
+  const state = {
+    tea: q.get('tea') === 'orthodox' ? 'orthodox' : 'ctc',
+    src: q.get('src') === 'auction' ? 'auction' : 'broker',   // Compare view removed; old ?src=compare links fall back to Combrok
+    year: num(q.get('year')) || 0,
+    from: num(q.get('from')) || 0,
+    to: num(q.get('to')) || 0,
+    metric: ['price', 'sold', 'abs'].includes(q.get('metric')) ? q.get('metric') : 'price',
+    sortK: 'sale', sortDir: -1,
+    weekly: 0,
+  };
+
+  const form = $('#mi-controls');
+  const yearSel = $('#mi-year'), fromSel = $('#mi-from'), toSel = $('#mi-to');
+
+  const primaryKey = () => (state.src === 'compare' ? 'broker' : state.src);
+  const rowsOf = (tea, src) => data[tea][src];
+  const yearRows = (rows, y) => rows.filter((r) => r.year === y).sort((a, b) => a.sale - b.sale);
+  const inRange = (r) => r.sale >= Math.min(state.from, state.to) && r.sale <= Math.max(state.from, state.to);
+
+  function weighted(rows) {
+    const off = rows.reduce((s, r) => s + r.qtyOffered, 0);
+    const sold = rows.reduce((s, r) => s + r.qtySold, 0);
+    const val = rows.reduce((s, r) => s + r.price * r.qtySold, 0);
+    return {
+      offered: off, sold,
+      price: sold > 0 ? val / sold : (rows.length ? rows.reduce((s, r) => s + r.price, 0) / rows.length : 0),
+      abs: off > 0 ? (sold / off) * 100 : 0,
+      lots: rows.reduce((s, r) => s + r.lotsSold, 0),
+    };
   }
 
-  function sortByYearSale(a,b){
-    return (a.year - b.year) || (a.sale - b.sale);
+  /* ---------------- controls ---------------- */
+  function fillSelect(sel, values, current, label = (v) => v) {
+    sel.innerHTML = values.map((v) => `<option value="${v}"${v === current ? ' selected' : ''}>${esc(label(v))}</option>`).join('');
   }
 
-  function uniqueSorted(arr){
-    return [...new Set(arr)].sort((a,b)=>a-b);
-  }
+  function syncControls() {
+    $$('input[name="tea"]', form).forEach((i) => (i.checked = i.value === state.tea));
+    $$('input[name="src"]', form).forEach((i) => (i.checked = i.value === state.src));
+    $$('input[name="metric"]').forEach((i) => (i.checked = i.value === state.metric));
 
-  function setSelectOptions(select, values, firstLabel){
-    if (!select) return;
-    select.innerHTML = '';
-    const opt0 = document.createElement('option');
-    opt0.value = '';
-    opt0.textContent = firstLabel;
-    select.appendChild(opt0);
+    $$('input[name="tea"]', form).forEach((i) => {
+      const has = data[i.value].broker.length || data[i.value].auction.length;
+      i.closest('label').classList.toggle('is-empty', !has);
+      i.closest('label').title = has ? '' : 'No data uploaded yet';
+    });
+    const t = data[state.tea];
+    const srcAvail = { broker: t.broker.length > 0, auction: t.auction.length > 0 };
+    $$('input[name="src"]', form).forEach((i) => {
+      i.disabled = !srcAvail[i.value];
+      i.closest('label').classList.toggle('is-disabled', !srcAvail[i.value]);
+      i.closest('label').title = srcAvail[i.value] ? '' : 'No data uploaded yet';
+    });
 
-    values.forEach(v => {
-      const o = document.createElement('option');
-      o.value = String(v);
-      o.textContent = String(v);
-      select.appendChild(o);
+    const rows = rowsOf(state.tea, primaryKey());
+    const years = [...new Set(rows.map((r) => r.year))].sort((a, b) => b - a);
+    if (!years.includes(state.year)) state.year = years[0] || 0;
+    fillSelect(yearSel, years, state.year);
+    yearSel.disabled = !years.length;
+
+    const sales = yearRows(rows, state.year).map((r) => r.sale);
+    const lo = sales[0] || 0, hi = sales[sales.length - 1] || 0;
+    if (!sales.includes(state.from)) state.from = lo;
+    if (!sales.includes(state.to)) state.to = hi;
+    if (state.from > state.to) [state.from, state.to] = [state.to, state.from];
+    fillSelect(fromSel, sales, state.from, (v) => `Sale ${pad2(v)}`);
+    fillSelect(toSel, sales, state.to, (v) => `Sale ${pad2(v)}`);
+    fromSel.disabled = toSel.disabled = !sales.length;
+
+    const iF = sales.indexOf(state.from), iT = sales.indexOf(state.to), n = iT - iF + 1;
+    $$('.mi-quick button').forEach((b) => {
+      const r = b.dataset.range;
+      const on = r === 'all' ? (state.from === lo && state.to === hi && sales.length > 1)
+                             : (iT === sales.length - 1 && n === Math.min(num(r), sales.length) && !(r !== '1' && n === sales.length));
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
 
-  // Normalize row keys from JSON
-  function normalizeRow(r) {
-    return {
-      year:          num(r.year, 0),
-      sale:          num(r.sale, 0),
-      lotsOffered:   num(r.offered_lots, 0),
-      lotsSold:      num(r.sold_lots, 0),
-      qtyOfferedKg:  num(r.qty_offered, 0),
-      qtySoldKg:     num(r.qty_sold, 0),
-      avgPriceUsdKg: num(r.avg_prc, 0),
+  function writeUrl() {
+    const p = new URLSearchParams({ tea: state.tea, src: state.src, year: state.year, from: state.from, to: state.to });
+    if (state.metric !== 'price') p.set('metric', state.metric);
+    history.replaceState(null, '', `${location.pathname}?${p}`);
+  }
+
+  form.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.name === 'tea') { state.tea = t.value; state.year = 0; state.from = state.to = 0; if (!data[state.tea][primaryKey()].length) state.src = 'broker'; }
+    if (t.name === 'src') state.src = t.value;
+    if (t.name === 'year') { state.year = num(t.value); state.from = state.to = 0; }
+    if (t.name === 'from') state.from = num(t.value);
+    if (t.name === 'to') state.to = num(t.value);
+    if (t.name === 'metric') state.metric = t.value;
+    render();
+  });
+  form.addEventListener('submit', (e) => e.preventDefault());
+  $$('.mi-quick button').forEach((b) => b.addEventListener('click', () => {
+    const sales = yearRows(rowsOf(state.tea, primaryKey()), state.year).map((r) => r.sale);
+    if (!sales.length) return;
+    const r = b.dataset.range;
+    state.to = sales[sales.length - 1];
+    state.from = r === 'all' ? sales[0] : sales[Math.max(0, sales.length - num(r))];
+    render();
+  }));
+
+  /* ---------------- tooltip ---------------- */
+  const tip = $('#mi-tip');
+  function showTip(html, x, y) {
+    tip.innerHTML = html;
+    tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let left = x + 16, top = y - h - 12;
+    if (left + w > window.innerWidth - 8) left = x - w - 16;
+    if (left < 8) left = 8;
+    if (top < 8) top = y + 18;
+    tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+  }
+  const hideTip = () => { tip.hidden = true; };
+
+  /* ---------------- charts ---------------- */
+  function niceTicks(min, max, count = 4) {
+    if (min === max) { min -= Math.abs(min) * 0.1 || 1; max += Math.abs(max) * 0.1 || 1; }
+    const span = max - min, step0 = span / count, mag = 10 ** Math.floor(Math.log10(step0));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0) || step0;
+    const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+    const out = [];
+    for (let v = lo; v <= hi + step / 2; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+
+  /** Line chart. series: [{key,label,color,dash,points:[{x,y}]}]; opts: {fmt, axis, band:[lo,hi], year} */
+  function lineChart(host, series, opts) {
+    host.innerHTML = '';
+    const W = Math.max(280, host.clientWidth), H = host.clientHeight || 300;
+    const m = { t: 16, r: W < 520 ? 52 : 74, b: 34, l: 54 };
+    const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.x)))].sort((a, b) => a - b);
+    const ys = series.flatMap((s) => s.points.map((p) => p.y));
+    if (!xs.length || !ys.length) { host.innerHTML = '<p class="mi-nodata">No data for this view.</p>'; return; }
+    const ticks = niceTicks(Math.min(...ys), Math.max(...ys));
+    const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    const xMin = xs[0], xMax = xs[xs.length - 1];
+    const sx = (x) => m.l + (xMax === xMin ? (W - m.l - m.r) / 2 : ((x - xMin) / (xMax - xMin)) * (W - m.l - m.r));
+    const sy = (y) => m.t + (1 - (y - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
+
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'mi-svg' }, host);
+    const defs = el('defs', {}, svg);
+
+    if (opts.band && xs.length > 1) {
+      const [a, b] = opts.band;
+      if (!(a <= xMin && b >= xMax)) {
+        const pxA = sx(Math.max(a, xMin)) - 9, pxB = sx(Math.min(b, xMax)) + 9;
+        el('rect', { x: pxA, y: m.t - 6, width: Math.max(18, pxB - pxA), height: H - m.t - m.b + 6, rx: 10, class: 'mi-band' }, svg);
+      }
+    }
+    ticks.forEach((t) => {
+      el('line', { x1: m.l, x2: W - m.r + 8, y1: sy(t), y2: sy(t), class: 'mi-grid' }, svg);
+      el('text', { x: m.l - 10, y: sy(t) + 4, class: 'mi-axis', 'text-anchor': 'end' }, svg).textContent = opts.axis(t);
+    });
+    const every = Math.ceil(xs.length / Math.max(4, Math.floor((W - m.l - m.r) / 46)));
+    xs.forEach((x, i) => {
+      if (i % every && i !== xs.length - 1) return;
+      el('text', { x: sx(x), y: H - 10, class: 'mi-axis', 'text-anchor': 'middle' }, svg).textContent = pad2(x);
+    });
+
+    const labelYs = [];
+    series.forEach((s, si) => {
+      const pts = s.points.slice().sort((a, b) => a.x - b.x);
+      if (!pts.length) return;
+      const d = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+      if (si === 0) {
+        const g = el('linearGradient', { id: `mi-area-${host.id}`, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+        el('stop', { offset: 0, 'stop-color': s.color, 'stop-opacity': 0.2 }, g);
+        el('stop', { offset: 1, 'stop-color': s.color, 'stop-opacity': 0 }, g);
+        if (pts.length > 1) el('path', { d: `${d} L${sx(pts[pts.length - 1].x)},${sy(y0)} L${sx(pts[0].x)},${sy(y0)} Z`, fill: `url(#mi-area-${host.id})`, class: 'mi-area' }, svg);
+      }
+      const path = el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': s.dash ? 2 : 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', class: 'mi-line' }, svg);
+      if (s.dash) path.setAttribute('stroke-dasharray', s.dash);
+      else if (!reduce && pts.length > 1) {
+        const len = path.getTotalLength();
+        path.style.strokeDasharray = `${len}`; path.style.strokeDashoffset = `${len}`;
+        requestAnimationFrame(() => { path.style.transition = 'stroke-dashoffset 1.1s cubic-bezier(.2,.7,.2,1)'; path.style.strokeDashoffset = '0'; });
+      }
+      if (pts.length === 1) el('circle', { cx: sx(pts[0].x), cy: sy(pts[0].y), r: 5, fill: s.color, stroke: '#fff', 'stroke-width': 2 }, svg);
+      const last = pts[pts.length - 1];
+      let ly = sy(last.y) + 4;
+      labelYs.forEach((o) => { if (Math.abs(o - ly) < 14) ly = o + (ly >= o ? 14 : -14); });
+      labelYs.push(ly);
+      el('text', { x: sx(last.x) + 8, y: ly, class: 'mi-endlabel' }, svg).textContent = s.label;
+    });
+
+    const cross = el('line', { y1: m.t - 6, y2: H - m.b, class: 'mi-cross', visibility: 'hidden' }, svg);
+    const dots = series.map((s) => el('circle', { r: 5, fill: s.color, stroke: '#fff', 'stroke-width': 2, visibility: 'hidden' }, svg));
+    const hit = el('rect', { x: m.l - 10, y: 0, width: W - m.l - m.r + 20, height: H, fill: 'transparent' }, svg);
+    const nearest = (px) => xs.reduce((best, x) => (Math.abs(sx(x) - px) < Math.abs(sx(best) - px) ? x : best), xs[0]);
+    hit.addEventListener('pointermove', (ev) => {
+      const r = svg.getBoundingClientRect();
+      const x = nearest((ev.clientX - r.left) * (W / r.width));
+      cross.setAttribute('x1', sx(x)); cross.setAttribute('x2', sx(x)); cross.setAttribute('visibility', 'visible');
+      const lines = [];
+      series.forEach((s, i) => {
+        const p = s.points.find((pp) => pp.x === x);
+        if (!p) { dots[i].setAttribute('visibility', 'hidden'); return; }
+        dots[i].setAttribute('cx', sx(x)); dots[i].setAttribute('cy', sy(p.y)); dots[i].setAttribute('visibility', 'visible');
+        lines.push(`<div class="mi-tip__row"><i style="--c:${s.color}"${s.dash ? ' class="is-dash"' : ''}></i><span>${esc(s.label)}</span><strong>${opts.fmt(p.y)}</strong></div>`);
+      });
+      showTip(`<div class="mi-tip__h">Sale ${pad2(x)}${opts.year ? ` · ${opts.year}` : ''}</div>${lines.join('')}`, ev.clientX, ev.clientY);
+    });
+    hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); dots.forEach((d) => d.setAttribute('visibility', 'hidden')); hideTip(); });
+  }
+
+  /** Offered (light) behind sold (blue) per sale; out-of-range sales dimmed. */
+  function barsChart(host, rows, band, color) {
+    host.innerHTML = '';
+    if (!rows.length) { host.innerHTML = '<p class="mi-nodata">No data for this view.</p>'; return; }
+    const W = Math.max(280, host.clientWidth), H = host.clientHeight || 260;
+    const m = { t: 12, r: 12, b: 30, l: 52 };
+    const ticks = niceTicks(0, Math.max(...rows.map((r) => r.qtyOffered)));
+    const top = ticks[ticks.length - 1] || 1;
+    const sy = (v) => m.t + (1 - v / top) * (H - m.t - m.b);
+    const slot = (W - m.l - m.r) / rows.length, bw = Math.max(3, Math.min(26, slot - 2));
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'mi-svg' }, host);
+    ticks.forEach((t) => {
+      el('line', { x1: m.l, x2: W - m.r, y1: sy(t), y2: sy(t), class: 'mi-grid' }, svg);
+      el('text', { x: m.l - 8, y: sy(t) + 4, class: 'mi-axis', 'text-anchor': 'end' }, svg).textContent = fmtShort(t);
+    });
+    const every = Math.ceil(rows.length / Math.max(4, Math.floor((W - m.l - m.r) / 40)));
+    rows.forEach((r, i) => {
+      const x = m.l + i * slot + (slot - bw) / 2;
+      const on = !band || (r.sale >= band[0] && r.sale <= band[1]);
+      const g = el('g', { class: `mi-barg${on ? '' : ' is-dim'}`, style: reduce ? '' : `animation-delay:${Math.min(i * 18, 500)}ms` }, svg);
+      const rad = Math.min(4, bw / 2);
+      el('rect', { x, y: sy(r.qtyOffered), width: bw, height: Math.max(0, sy(0) - sy(r.qtyOffered)), rx: rad, fill: C.offered }, g);
+      el('rect', { x: x + 2, y: sy(r.qtySold), width: Math.max(1, bw - 4), height: Math.max(0, sy(0) - sy(r.qtySold)), rx: Math.max(1, rad - 1), fill: color }, g);
+      if (!(i % every) || i === rows.length - 1) el('text', { x: x + bw / 2, y: H - 10, class: 'mi-axis', 'text-anchor': 'middle' }, svg).textContent = pad2(r.sale);
+      const hit = el('rect', { x: m.l + i * slot, y: m.t, width: slot, height: H - m.t - m.b, fill: 'transparent' }, svg);
+      hit.addEventListener('pointermove', (ev) => showTip(
+        `<div class="mi-tip__h">Sale ${pad2(r.sale)} · ${r.year}</div>
+         <div class="mi-tip__row"><i style="--c:${C.offered}"></i><span>Offered</span><strong>${fmtInt(r.qtyOffered)} kg</strong></div>
+         <div class="mi-tip__row"><i style="--c:${color}"></i><span>Sold</span><strong>${fmtInt(r.qtySold)} kg</strong></div>
+         <div class="mi-tip__row"><span>Absorption</span><strong>${r.abs.toFixed(1)}%</strong></div>`, ev.clientX, ev.clientY));
+      hit.addEventListener('pointerleave', hideTip);
+    });
+  }
+
+  function gauge(host, pct, yearPct) {
+    const R = 80, cx = 100, cy = 96, len = Math.PI * R;
+    const arc = `M${cx - R},${cy} A${R},${R} 0 0 1 ${cx + R},${cy}`;
+    const v = Math.max(0, Math.min(100, pct));
+    const to = len * (1 - v / 100);
+    const ang = Math.PI * (1 - (yearPct ?? 0) / 100);
+    host.innerHTML = `
+      <svg viewBox="0 0 200 112" class="mi-gauge__svg" aria-hidden="true">
+        <defs><linearGradient id="mi-g" x1="0" x2="1"><stop offset="0" stop-color="#7cc0ea"/><stop offset="1" stop-color="#1f7fc2"/></linearGradient></defs>
+        <path d="${arc}" class="mi-gauge__track"/>
+        <path d="${arc}" class="mi-gauge__val" stroke="url(#mi-g)" style="stroke-dasharray:${len};stroke-dashoffset:${reduce ? to : len}"/>
+        ${yearPct != null ? `<line x1="${cx + (R - 15) * Math.cos(ang)}" y1="${cy - (R - 15) * Math.sin(ang)}" x2="${cx + (R + 15) * Math.cos(ang)}" y2="${cy - (R + 15) * Math.sin(ang)}" class="mi-gauge__mark"/>` : ''}
+      </svg>
+      <div class="mi-gauge__num"><strong>${v.toFixed(1)}%</strong><span>of offered kilos sold</span></div>
+      ${yearPct != null ? `<p class="mi-gauge__cmp"><i></i>Full-year average ${yearPct.toFixed(1)}%</p>` : ''}`;
+    if (!reduce) requestAnimationFrame(() => requestAnimationFrame(() => { const p = $('.mi-gauge__val', host); if (p) p.style.strokeDashoffset = to; }));
+  }
+
+  /* ---------------- sections ---------------- */
+  function sparkPath(vals, w = 120, h = 30) {
+    if (vals.length < 2) return '';
+    const lo = Math.min(...vals), hi = Math.max(...vals), rg = hi - lo || 1;
+    return vals.map((v, i) => `${i ? 'L' : 'M'}${((i / (vals.length - 1)) * w).toFixed(1)},${(h - 3 - ((v - lo) / rg) * (h - 6)).toFixed(1)}`).join(' ');
+  }
+
+  function delta(cur, prev, kind) {
+    if (prev == null || !Number.isFinite(prev) || prev === 0) return '';
+    const d = kind === 'pts' ? cur - prev : ((cur - prev) / Math.abs(prev)) * 100;
+    if (Math.abs(d) < 0.05) return '<span class="mi-delta">± 0</span>';
+    const up = d > 0;
+    const txt = kind === 'usd' ? `${up ? '+' : '−'}$${Math.abs(cur - prev).toFixed(2)}` : `${up ? '+' : '−'}${Math.abs(d).toFixed(1)}${kind === 'pts' ? ' pts' : '%'}`;
+    return `<span class="mi-delta ${up ? 'is-up' : 'is-down'}">${up ? '▲' : '▼'} ${txt}</span>`;
+  }
+
+  function renderKpis(sel, prevSel, compareSel) {
+    const k = weighted(sel), p = prevSel.length ? weighted(prevSel) : null;
+    const series = (f) => sel.map(f);
+    const vsLbl = p ? `vs same sales ${state.year - 1}` : '';
+    const prices = sel.map((r) => r.price);
+    const cards = [
+      { lbl: 'Average price', val: `$${k.price.toFixed(2)}`, unit: '/kg', d: delta(k.price, p?.price, 'usd'), spark: series((r) => r.price), note: '' },
+      { lbl: 'Kilos sold', val: fmtShort(k.sold), unit: 'kg', d: delta(k.sold, p?.sold), spark: series((r) => r.qtySold), note: `${fmtInt(k.sold)} kg` },
+      { lbl: 'Kilos offered', val: fmtShort(k.offered), unit: 'kg', d: delta(k.offered, p?.offered), spark: series((r) => r.qtyOffered), note: `${fmtInt(k.offered)} kg` },
+      { lbl: 'Absorption', val: `${k.abs.toFixed(1)}%`, unit: '', d: delta(k.abs, p?.abs, 'pts'), spark: series((r) => r.abs), note: '' },
+      { lbl: 'Lots sold', val: fmtInt(k.lots), unit: '', d: delta(k.lots, p?.lots), spark: series((r) => r.lotsSold), note: `${sel.length} sale${sel.length === 1 ? '' : 's'}` },
+    ];
+    if (compareSel && compareSel.length) {
+      const a = weighted(compareSel);
+      const diff = k.price - a.price;
+      cards.push({ lbl: 'Combrok vs auction', val: `${diff >= 0 ? '+' : '−'}$${Math.abs(diff).toFixed(2)}`, unit: '/kg', d: '', spark: [], note: `Auction average $${a.price.toFixed(2)}/kg`, accent: true });
+    } else if (prices.length) {
+      const lo = Math.min(...prices), hi = Math.max(...prices);
+      cards.push({ lbl: 'Price range', val: lo === hi ? `$${lo.toFixed(2)}` : `$${lo.toFixed(2)}–${hi.toFixed(2)}`, unit: '', d: '', spark: [], note: '' });
+    }
+    $('#mi-kpis').innerHTML = cards.map((c, i) => `
+      <article class="mi-kpi glass${c.accent ? ' mi-kpi--accent' : ''}" style="--i:${i}">
+        <p class="mi-kpi__lbl">${c.lbl}</p>
+        <p class="mi-kpi__val">${c.val}<small>${c.unit}</small></p>
+        <div class="mi-kpi__foot">${c.d || (c.note ? `<span class="mi-kpi__note">${esc(c.note)}</span>` : '')}${c.spark.length > 1 ? `<svg class="mi-kpi__spark" viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><path d="${sparkPath(c.spark)}"/></svg>` : ''}</div>
+        ${c.d ? `<p class="mi-kpi__note mi-kpi__note--sub">${esc(vsLbl)}</p>` : ''}
+      </article>`).join('');
+  }
+
+  function renderTrend(yearAll, compareAll, priorAll) {
+    const M = METRIC[state.metric];
+    $('#mi-trend-title').textContent = M.title;
+    const lo = Math.min(state.from, state.to), hi = Math.max(state.from, state.to);
+    const sales = yearAll.map((r) => r.sale);
+    const full = lo === sales[0] && hi === sales[sales.length - 1];
+    $('#mi-trend-sub').textContent = `${M.sub} · ${state.year}${full ? '' : ' · shaded band = selected sales'}`;
+    const mainColor = state.src === 'auction' ? C.auction : C.combrok;
+    const series = [{ key: 'p', label: state.src === 'auction' ? 'Mombasa Auction' : 'Combrok', color: mainColor, points: yearAll.map((r) => ({ x: r.sale, y: M.get(r) })) }];
+    if (compareAll) series.push({ key: 'a', label: 'Auction', color: C.auction, dash: '7 5', points: compareAll.map((r) => ({ x: r.sale, y: M.get(r) })) });
+    else if (priorAll.length) series.push({ key: 'y', label: String(state.year - 1), color: C.prior, dash: '3 5', points: priorAll.map((r) => ({ x: r.sale, y: M.get(r) })) });
+    $('#mi-trend-legend').innerHTML = series.length > 1
+      ? series.map((s) => `<span class="mi-key"><i style="--c:${s.color}"${s.dash ? ' class="is-dash"' : ''}></i>${esc(s.key === 'y' ? `${state.year - 1} (same sale numbers)` : s.label)}</span>`).join('')
+      : '';
+    lineChart($('#mi-trend'), series, { fmt: M.fmt, axis: M.axis, band: [lo, hi], year: state.year });
+  }
+
+  function renderStandouts(sel, yearAll) {
+    if (!$('#mi-standouts')) return;                      // section not on this page
+    const pool = sel.length > 1 ? sel : yearAll;
+    if (!pool.length) { $('#mi-standouts').innerHTML = ''; return; }
+    const by = (f, dir) => pool.reduce((a, b) => ((f(b) - f(a)) * dir > 0 ? b : a));
+    const items = [
+      ['Highest price', by((r) => r.price, 1), (r) => `$${r.price.toFixed(2)}/kg`, 'up'],
+      ['Lowest price', by((r) => r.price, -1), (r) => `$${r.price.toFixed(2)}/kg`, 'down'],
+      ['Biggest volume', by((r) => r.qtySold, 1), (r) => `${fmtShort(r.qtySold)} kg`, 'vol'],
+      ['Best absorption', by((r) => r.abs, 1), (r) => `${r.abs.toFixed(1)}%`, 'abs'],
+    ];
+    const icons = {
+      up: '<path d="m4 15 6-6 4 4 6-7"/><path d="M15 6h5v5"/>',
+      down: '<path d="m4 9 6 6 4-4 6 7"/><path d="M15 18h5v-5"/>',
+      vol: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+      abs: '<path d="M20 6 9 17l-5-5"/>',
     };
+    $('#mi-standouts').innerHTML = items.map(([l, r, f, k]) => `
+      <li class="mi-stand mi-stand--${k}"><span class="mi-stand__ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg></span>
+        <span class="mi-stand__l">${l}<small>Sale ${pad2(r.sale)} · ${r.year}</small></span><strong>${f(r)}</strong></li>`).join('')
+      + (sel.length > 1 ? '' : `<li class="mi-stand__foot">Across all of ${state.year} (one sale selected)</li>`);
   }
 
-  // ✅ Supports:
-  // - Array JSON: [ ... ]
-  // - Object JSON: { broker_sale:[...] } / { auction_sales:[...] }
-  function unwrapArray(json, keys = []) {
-    if (Array.isArray(json)) return json;
-    for (const k of keys) {
-      if (json && Array.isArray(json[k])) return json[k];
-    }
-    return [];
+  /** Diverging bars: blue up / rust down around a zero line, with hover tooltips. */
+  function divergingHtml(items, label) {
+    const max = Math.max(...items.map((x) => Math.abs(x.d)), 0.01);
+    return `<div class="mi-div" role="img" aria-label="${esc(label)}">
+      ${items.map((x) => `<div class="mi-div__col" data-tip="${esc(x.tip)}">
+          <span class="mi-div__bar ${x.d >= 0 ? 'is-up' : 'is-down'}" style="--h:${(Math.abs(x.d) / max) * 100}%"></span>
+          <span class="mi-div__x">${pad2(x.sale)}</span></div>`).join('')}
+    </div>`;
+  }
+  function bindTips(host) {
+    $$('[data-tip]', host).forEach((c) => {
+      c.addEventListener('pointermove', (ev) => showTip(`<div class="mi-tip__row"><span>${esc(c.dataset.tip)}</span></div>`, ev.clientX, ev.clientY));
+      c.addEventListener('pointerleave', hideTip);
+    });
   }
 
-  function getFilters(){
-    const year = num(yearEl?.value, 0);
-    const from = num(fromEl?.value, 0);
-    const to   = num(toEl?.value, 0);
-    const all  = !!allSales?.checked;
-    return { year, from, to, all };
-  }
+  function renderYoy(sel, priorAll, yearAll) {
+    const host = $('#mi-yoy');
+    const pairs = sel.map((r) => [r, priorAll.find((p) => p.sale === r.sale)]).filter(([, p]) => p);
+    const sgn = (d) => `${d >= 0 ? '+' : '−'}$${Math.abs(d).toFixed(2)}`;
 
-  function labelFor(f){
-    if (!f.year) return 'All years — All sales';
-    if (f.all) return `Year ${f.year} — All sales`;
-
-    if (!f.from && !f.to) return `Year ${f.year} — Select sale range`;
-    const a = f.from || f.to;
-    const b = f.to || f.from;
-    const lo = Math.min(a,b);
-    const hi = Math.max(a,b);
-    return `Year ${f.year} — Sales ${String(lo).padStart(2,'0')} to ${String(hi).padStart(2,'0')}`;
-  }
-
-  function rowsForYear(data, year){
-    return data.filter(r => !year || r.year === year).sort(sortByYearSale);
-  }
-
-  function clampRange(from, to){
-    if (!from && !to) return null;
-    const a = from || to;
-    const b = to || from;
-    return { lo: Math.min(a,b), hi: Math.max(a,b) };
-  }
-
-  // -----------------------------
-  // Analytics (Absorption)
-  // Absorption = Qty Sold / Qty Offered
-  // -----------------------------
-  function calcKpis(rows){
-    if (!rows.length) {
-      return {
-        marker:'—',
-        offeredQty:'—',
-        soldQty:'—',
-        absorption:'—',
-        avg:'—',
-        avgType:'—',
-        deltaPrice:null,
-        deltaSoldQty:null
-      };
-    }
-
-    const last = rows[rows.length - 1];
-
-    const offeredQty = rows.reduce((s,r)=> s + num(r.qtyOfferedKg), 0);
-    const soldQty    = rows.reduce((s,r)=> s + num(r.qtySoldKg), 0);
-
-    const absorption = offeredQty > 0 ? (soldQty / offeredQty) * 100 : 0;
-
-    // Weighted average price by sold qty
-    const soldWeight = rows.reduce((s,r)=> s + num(r.qtySoldKg), 0);
-    const avg = soldWeight > 0
-      ? rows.reduce((s,r)=> s + (num(r.avgPriceUsdKg) * num(r.qtySoldKg)), 0) / soldWeight
-      : rows.reduce((s,r)=> s + num(r.avgPriceUsdKg), 0) / rows.length;
-
-    let deltaPrice = null;
-    let deltaSoldQty = null;
-    if (rows.length >= 2) {
-      const prev = rows[rows.length - 2];
-      deltaPrice   = last.avgPriceUsdKg - prev.avgPriceUsdKg;
-      deltaSoldQty = last.qtySoldKg - prev.qtySoldKg;
-    }
-
-    return {
-      marker: `${last.year} Sale ${String(last.sale).padStart(2,'0')}`,
-      offeredQty: fmtKg(offeredQty),
-      soldQty: fmtKg(soldQty),
-      absorption: fmtPct(absorption),
-      avg: `${fmtUsd(avg)} USD/kg`,
-      avgType: soldWeight > 0 ? 'Weighted by sold qty' : 'Simple average',
-      deltaPrice,
-      deltaSoldQty
-    };
-  }
-
-  function kpiCard({label, value, hint}) {
-    return `
-      <div class="kpi-card">
-        <div class="kpi-label">${label}</div>
-        <div class="kpi-value">${value}</div>
-        ${hint ? `<div class="kpi-hint">${hint}</div>` : ``}
-      </div>
-    `;
-  }
-
-  function renderKpis(el, rows){
-    if (!el) return;
-    const k = calcKpis(rows);
-
-    const priceHint = (k.deltaPrice == null)
-      ? k.avgType
-      : `${k.avgType} • Δ vs prev: ${k.deltaPrice >= 0 ? '+' : ''}${fmtUsd(k.deltaPrice)} USD/kg`;
-
-    const soldHint = (k.deltaSoldQty == null)
-      ? `Absorption: ${k.absorption}`
-      : `Absorption: ${k.absorption} • Δ sold qty: ${k.deltaSoldQty >= 0 ? '+' : ''}${fmtShort(k.deltaSoldQty)} kg`;
-
-    el.innerHTML = [
-      kpiCard({label:'Period', value: k.marker, hint:'Latest in view'}),
-      kpiCard({label:'Qty Offered', value: k.offeredQty}),
-      kpiCard({label:'Qty Sold', value: k.soldQty, hint: soldHint}),
-      kpiCard({label:'Avg Price', value: k.avg, hint: priceHint}),
-    ].join('');
-  }
-
-  function renderSummary(el, rows, filters){
-    if (!el) return;
-    const k = calcKpis(rows);
-
-    el.innerHTML = `
-      <div class="mr-summary">
-        <div>
-          <h3 class="mr-summary-title">Report Summary</h3>
-          <p class="mr-summary-sub muted">${labelFor(filters)}</p>
+    if (pairs.length) {
+      const cur = weighted(pairs.map(([r]) => r)), prev = weighted(pairs.map(([, p]) => p));
+      $('#mi-yoy-title').textContent = `${state.year} vs ${state.year - 1}`;
+      $('#mi-yoy-sub').textContent = `Average price change per sale · ${pairs.length} matching sale${pairs.length === 1 ? '' : 's'}`;
+      const items = pairs.map(([r, p]) => ({ sale: r.sale, d: r.price - p.price, tip: `Sale ${pad2(r.sale)}: $${r.price.toFixed(2)} vs $${p.price.toFixed(2)} in ${state.year - 1} (${sgn(r.price - p.price)})` }));
+      host.innerHTML = `
+        <div class="mi-yoy__sum">
+          <div><span>Avg price</span><strong>$${cur.price.toFixed(2)}</strong>${delta(cur.price, prev.price, 'usd')}</div>
+          <div><span>Kilos sold</span><strong>${fmtShort(cur.sold)}</strong>${delta(cur.sold, prev.sold)}</div>
+          <div><span>Absorption</span><strong>${cur.abs.toFixed(1)}%</strong>${delta(cur.abs, prev.abs, 'pts')}</div>
         </div>
-        <div class="mr-summary-badges">
-          <span class="mr-badge">Qty: ${k.soldQty} / ${k.offeredQty}</span>
-          <span class="mr-badge">Absorption: ${k.absorption}</span>
-          <span class="mr-badge">Avg: ${k.avg}</span>
-        </div>
-      </div>
-    `;
-  }
-
-  // ✅ Reduced columns table (Combrok)
-  // Columns: Year | Sale | Qty Offered | Qty Sold | Absorption | Avg Price
-  function renderTableCombrok(rows){
-    if (!rowsCombrok) return;
-
-    if (!rows.length) {
-      rowsCombrok.innerHTML = `
-        <tr>
-          <td colspan="6" style="padding:14px;color:#64748b;">
-            No data for the selected filters.
-          </td>
-        </tr>
-      `;
+        ${divergingHtml(items, `Price change per sale versus ${state.year - 1}`)}
+        <div class="mi-legend mi-legend--sm"><span class="mi-key"><i style="--c:${C.up}"></i>Higher than ${state.year - 1}</span><span class="mi-key"><i style="--c:${C.down}"></i>Lower</span></div>`;
+      bindTips(host);
       return;
     }
 
-    rowsCombrok.innerHTML = rows.map((r, idx) => {
-      const absorption = r.qtyOfferedKg > 0 ? (r.qtySoldKg / r.qtyOfferedKg) * 100 : 0;
-      const delay = Math.min(idx * 0.05, 1.2);
-
-      return `
-        <tr style="animation-delay:${delay}s">
-          <td>${r.year}</td>
-          <td>${r.sale}</td>
-          <td>${fmtInt(r.qtyOfferedKg)}</td>
-          <td>${fmtInt(r.qtySoldKg)}</td>
-          <td>${fmtPct(absorption)}</td>
-          <td>${fmtUsd(r.avgPriceUsdKg)}</td>
-        </tr>
-      `;
-    }).join('');
+    // No previous-year data: show sale-to-sale momentum within the year instead.
+    const seq = yearAll.map((r, i) => (i ? { r, p: yearAll[i - 1] } : null)).filter(Boolean)
+      .filter(({ r }) => sel.length > 1 ? sel.includes(r) : true);
+    $('#mi-yoy-title').textContent = `${state.year} Sale-to-sale price change`;
+    $('#mi-yoy-sub').textContent = '';
+    if (!seq.length) { host.innerHTML = '<p class="mi-nodata">Needs at least two sales to compare.</p>'; return; }
+    const items = seq.map(({ r, p }) => ({ sale: r.sale, d: r.price - p.price, tip: `Sale ${pad2(r.sale)}: $${r.price.toFixed(2)} (${sgn(r.price - p.price)} vs sale ${pad2(p.sale)})` }));
+    const ups = items.filter((x) => x.d > 0).length, downs = items.filter((x) => x.d < 0).length;
+    const best = items.reduce((a, b) => (b.d > a.d ? b : a)), worst = items.reduce((a, b) => (b.d < a.d ? b : a));
+    host.innerHTML = `
+      <div class="mi-yoy__sum">
+        <div><span>Sales up / down</span><strong>${ups} <small class="mi-up">▲</small> · ${downs} <small class="mi-down">▼</small></strong></div>
+        <div><span>Biggest Avg Rise</span><strong>${sgn(best.d)}</strong><span class="mi-delta is-up">Sale ${pad2(best.sale)}</span></div>
+        <div><span>Biggest Avg Drop</span><strong>${sgn(worst.d)}</strong><span class="mi-delta is-down">Sale ${pad2(worst.sale)}</span></div>
+      </div>
+      ${divergingHtml(items, 'Price change from the previous sale')}
+      <div class="mi-legend mi-legend--sm"><span class="mi-key"><i style="--c:${C.up}"></i>Price rose</span><span class="mi-key"><i style="--c:${C.down}"></i>Price fell</span></div>`;
+    bindTips(host);
   }
 
-  // -----------------------------
-  // Charts (readable axes + labels)
-  // -----------------------------
- function renderLineChart(el, points, opts = {}) {
-  if (!el) return;
+  let tableRows = [];
+  function renderTable(rows, compareAll) {
+    tableRows = rows;
+    const k = state.sortK, dir = state.sortDir;
+    const sorted = rows.slice().sort((a, b) => (a[k] - b[k]) * dir || (a.sale - b.sale) * dir);
+    const latest = rows.length ? Math.max(...rows.map((r) => r.year * 100 + r.sale)) : 0;
+    const prices = rows.map((r) => r.price), hi = Math.max(...prices), lo = Math.min(...prices);
+    $('#mi-table tbody').innerHTML = sorted.map((r) => {
+      const a = compareAll?.find((x) => x.sale === r.sale);
+      const isL = r.year * 100 + r.sale === latest;
+      const cls = rows.length > 1 && r.price === hi ? ' class="is-hi"' : rows.length > 1 && r.price === lo ? ' class="is-lo"' : '';
+      return `<tr${isL ? ' class="is-latest"' : ''}>
+        <td>${r.year}</td><td>${pad2(r.sale)}${isL ? ' <span class="mi-pill">Last Update</span>' : ''}</td>
+        <td class="num">${fmtInt(r.qtyOffered)}</td><td class="num">${fmtInt(r.qtySold)}</td>
+        <td class="num"><span class="mi-absbar" style="--w:${Math.min(100, r.abs)}%"></span>${r.abs.toFixed(1)}%</td>
+        <td class="num"><strong${cls}>$${r.price.toFixed(2)}</strong>${a ? `<small class="mi-cmp">auction $${a.price.toFixed(2)}</small>` : ''}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="6" class="mi-nodata">No sales in this view.</td></tr>';
+    $$('#mi-table th button').forEach((b) => {
+      const on = b.dataset.k === k;
+      b.classList.toggle('is-sorted', on);
+      b.classList.toggle('is-asc', on && dir > 0);
+      b.closest('th').setAttribute('aria-sort', on ? (dir > 0 ? 'ascending' : 'descending') : 'none');
+    });
+    const tt = $('#mi-table-title');
+    if (tt) tt.textContent = state.src === 'auction' ? 'Mombasa Auction Performance' : 'Combrok Auction Performance';
+    $('#mi-table-sub').textContent = `${rows.length} sale${rows.length === 1 ? '' : 's'} · click a column heading to sort`;
+  }
+  $$('#mi-table th button').forEach((b) => b.addEventListener('click', () => {
+    state.sortDir = state.sortK === b.dataset.k ? -state.sortDir : -1;
+    state.sortK = b.dataset.k;
+    renderTable(tableRows, state.src === 'compare' ? yearRows(rowsOf(state.tea, 'auction'), state.year) : null);
+  }));
 
-  const {
-    xLabel = 'Sale No.',
-    yLabel = '',
-    yFmt = (v) => String(v),
-    pointFmt = null,    // if null => no point labels
-    ticks = 4,
-  } = opts;
+  /* ---------------- weekly market report ---------------- */
+  function renderWeekly() {
+    const sec = $('#mi-weekly');
+    if (!sec) return;                                      // section not on this page
+    if (!highlights.length) { sec.hidden = true; return; }
+    sec.hidden = false;
+    const sel = $('#mi-weekly-sale');
+    const list = highlights.slice().sort((a, b) => b.year - a.year || b.sale - a.sale);
+    if (!state.weekly) state.weekly = list[0].year * 100 + list[0].sale;
+    sel.innerHTML = list.map((h) => `<option value="${h.year * 100 + h.sale}"${h.year * 100 + h.sale === state.weekly ? ' selected' : ''}>Sale ${pad2(h.sale)} / ${h.year}</option>`).join('');
+    sel.disabled = list.length < 2;
+    const w = list.find((h) => h.year * 100 + h.sale === state.weekly) || list[0];
+    $('#mi-weekly-title').textContent = `Sale ${pad2(w.sale)} · ${w.year} highlights`;
 
-  el.innerHTML = '';
-  if (!points.length) {
-    el.innerHTML = `<div class="chart-empty">No chart data</div>`;
-    return;
+    const top = (w.top_prices || []).slice().sort((a, b) => b.price_usc - a.price_usc);
+    const tmax = top.length ? top[0].price_usc : 1;
+    $('#mi-top').innerHTML = top.map((t, i) => `
+      <li class="mi-pod${i === 0 ? ' is-first' : ''}" style="--w:${(t.price_usc / tmax) * 100}%"><span class="mi-pod__n">${i + 1}</span>
+        <span class="mi-pod__m"><strong>${esc(t.mark)}</strong><small><span class="mi-grade">${esc(t.grade)}</span>${esc(t.country)}</small></span>
+        <span class="mi-pod__p">$${(t.price_usc / 100).toFixed(2)}</span></li>`).join('') || '<li class="mi-nodata">No top prices in this report.</li>';
+    const v = $('#mi-volume');
+    if (w.kilos_sold) {
+      const chg = w.kilos_last_year ? ((w.kilos_sold - w.kilos_last_year) / w.kilos_last_year) * 100 : null;
+      v.innerHTML = `<span>Mombasa Auction · kilos sold</span><strong>${fmtShort(w.kilos_sold)} kg</strong>${chg != null ? `<span class="mi-delta ${chg >= 0 ? 'is-up' : 'is-down'}">${chg >= 0 ? '▲' : '▼'} ${Math.abs(chg).toFixed(1)}% vs same sale ${w.year - 1}</span>` : ''}`;
+    } else v.innerHTML = '';
+
+    // heatmap: grades × origins, one blue hue light → dark
+    const ga = w.grade_avgs || {};
+    // Countries only (the report's KTDA / East of Rift / West of Rift / Plantations
+    // sub-groupings of Kenya are left out of this table).
+    const order = ['KENYA', 'RWANDA', 'UGANDA', 'BURUNDI', 'TZ', 'TANZANIA', 'ETHIOPIA', 'MALAWI', 'MOZAMBIQUE', 'MADAGASCAR', 'DRC', 'CONGO'];
+    const origins = Object.keys(ga).filter((o) => order.includes(o) && Object.keys(ga[o]).length).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    const allGrades = ['BP1', 'PF1', 'PD', 'DUST1', 'BP', 'PF', 'DUST', 'FNGS', 'BMF'];
+    const grades = allGrades.filter((g) => origins.some((o) => ga[o][g]));
+    const vals = origins.flatMap((o) => Object.values(ga[o]));
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    const tOf = (x) => (hi === lo ? 0.5 : (x - lo) / (hi - lo));
+    const shade = (x) => { const t = tOf(x); return `hsl(204 ${48 + t * 22}% ${94 - t * 56}%)`; };
+    const nice = (o) => ({ KTDA: 'KTDA', EOR: 'East of Rift', WOR: 'West of Rift', TZ: 'Tanzania', PLANTATIONS: 'Plantations' }[o] || o.charAt(0) + o.slice(1).toLowerCase());
+    const firstSec = grades.find((g) => allGrades.indexOf(g) >= 4);
+    $('#mi-heat').innerHTML = origins.length ? `
+      <div class="mi-heat-scroll"><table class="mi-heat">
+        <thead><tr><th scope="col">Grade</th>${origins.map((o) => `<th scope="col">${esc(nice(o))}</th>`).join('')}</tr></thead>
+        <tbody>${grades.map((g) => `<tr${g === firstSec ? ' class="is-split"' : ''}><th scope="row">${g}</th>${origins.map((o) => {
+          const x = ga[o][g];
+          if (!x) return '<td class="is-na">n/a</td>';
+          return `<td style="background:${shade(x)};color:${tOf(x) > 0.5 ? '#fff' : '#0a1f2b'}" data-tip="${esc(nice(o))} · ${g}: $${(x / 100).toFixed(2)}/kg">${(x / 100).toFixed(2)}</td>`;
+        }).join('')}</tr>`).join('')}</tbody>
+      </table></div>
+      <div class="mi-heat__foot">
+        <div class="mi-heat__scale"><span>$${(lo / 100).toFixed(2)}</span><i style="background:linear-gradient(90deg,${shade(lo)},${shade((lo + hi) / 2)},${shade(hi)})"></i><span>$${(hi / 100).toFixed(2)}</span></div>
+      </div>` : '<p class="mi-nodata">No grade averages in this report.</p>';
+    $$('#mi-heat td[data-tip]').forEach((c) => {
+      c.addEventListener('pointermove', (ev) => showTip(`<div class="mi-tip__row"><span>${esc(c.dataset.tip)}</span></div>`, ev.clientX, ev.clientY));
+      c.addEventListener('pointerleave', hideTip);
+    });
+
+    const pk = w.packages_sold || {};
+    const pg = Object.keys(pk).filter((g) => g !== 'TOTAL');
+    const host = $('#mi-packages');
+    host.innerHTML = '';
+    if (!pg.length) { host.innerHTML = '<p class="mi-nodata">No package breakdown in this report.</p>'; return; }
+    const W = Math.max(280, host.clientWidth), H = host.clientHeight || 210, m = { t: 24, r: 10, b: 28, l: 48 };
+    const tk = niceTicks(0, Math.max(...pg.map((g) => pk[g])));
+    const mx = tk[tk.length - 1];
+    const sy = (val) => m.t + (1 - val / mx) * (H - m.t - m.b);
+    const slot = (W - m.l - m.r) / pg.length, bw = Math.min(54, slot * 0.62);
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'mi-svg' }, host);
+    tk.forEach((t) => {
+      el('line', { x1: m.l, x2: W - m.r, y1: sy(t), y2: sy(t), class: 'mi-grid' }, svg);
+      el('text', { x: m.l - 8, y: sy(t) + 4, class: 'mi-axis', 'text-anchor': 'end' }, svg).textContent = fmtShort(t);
+    });
+    const main = ['BP1', 'PF1', 'PD', 'DUST1'];
+    const total = pk.TOTAL || pg.reduce((s, g) => s + pk[g], 0);
+    pg.forEach((g, i) => {
+      const x = m.l + i * slot + (slot - bw) / 2;
+      const grp = el('g', { class: 'mi-barg', style: reduce ? '' : `animation-delay:${i * 40}ms` }, svg);
+      el('rect', { x, y: sy(pk[g]), width: bw, height: Math.max(0, sy(0) - sy(pk[g])), rx: 4, fill: main.includes(g) ? C.combrok : '#8cc3e6' }, grp);
+      el('text', { x: x + bw / 2, y: sy(pk[g]) - 7, class: 'mi-axis mi-axis--val', 'text-anchor': 'middle' }, grp).textContent = fmtShort(pk[g]);
+      el('text', { x: x + bw / 2, y: H - 9, class: 'mi-axis mi-axis--strong', 'text-anchor': 'middle' }, svg).textContent = g;
+      const hit = el('rect', { x: m.l + i * slot, y: m.t, width: slot, height: H - m.t - m.b, fill: 'transparent' }, svg);
+      hit.addEventListener('pointermove', (ev) => showTip(`<div class="mi-tip__h">${g} · ${main.includes(g) ? 'main grade' : 'secondary grade'}</div><div class="mi-tip__row"><span>Packages sold</span><strong>${fmtInt(pk[g])}</strong></div><div class="mi-tip__row"><span>Share of total</span><strong>${((pk[g] / total) * 100).toFixed(1)}%</strong></div>`, ev.clientX, ev.clientY));
+      hit.addEventListener('pointerleave', hideTip);
+    });
+  }
+  $('#mi-weekly-sale')?.addEventListener('change', (e) => { state.weekly = num(e.target.value); renderWeekly(); });
+
+  /* ---------------- main render ---------------- */
+  function render() {
+    syncControls();
+    writeUrl();
+    const pk = primaryKey();
+    const all = rowsOf(state.tea, pk);
+    const yearAll = yearRows(all, state.year);
+    const sel = yearAll.filter(inRange);
+    const priorAll = yearRows(all, state.year - 1);
+    const prevSel = priorAll.filter((r) => sel.some((s) => s.sale === r.sale));
+    const compareAll = state.src === 'compare' ? yearRows(rowsOf(state.tea, 'auction'), state.year) : null;
+    const compareSel = compareAll ? compareAll.filter((r) => sel.some((s) => s.sale === r.sale)) : null;
+
+    const lo = Math.min(state.from, state.to), hi = Math.max(state.from, state.to);
+    $('#mi-eyebrow').textContent = `${TEA_LABEL[state.tea]} · ${SRC_LABEL[state.src]}`;
+    $('#mi-title').textContent = sel.length ? (lo === hi ? `Sale ${pad2(lo)}, ${state.year}` : `Sales ${pad2(lo)}–${pad2(hi)}, ${state.year}`) : 'No data yet';
+    $('#mi-sub').textContent = sel.length
+      ? `${sel.length} ${sel.length === 1 ? 'Sale' : 'Sales'}`
+      : '';
+
+    const empty = !yearAll.length;
+    $('#mi-empty').hidden = !empty;
+    $('#mi-body').hidden = empty;
+    $('#mi-kpis').hidden = empty;
+    if (empty) {
+      $('#mi-empty').innerHTML = `<h3>No ${TEA_LABEL[state.tea]} data uploaded yet</h3><p>Figures appear here as soon as they are added in the admin Data Upload panel. Try another tea type or source above, or <a href="/enquiry">request a report</a>.</p>`;
+      renderTable([], null);
+      return;
+    }
+
+    renderKpis(sel, prevSel, compareSel);
+    renderTrend(yearAll, compareAll, compareAll ? [] : priorAll);
+    $('#mi-bars-sub').textContent = `Kilograms by sale · ${state.year} · ${state.src === 'auction' ? 'Mombasa Auction' : 'Combrok'}`;
+    barsChart($('#mi-bars'), yearAll, [lo, hi], state.src === 'auction' ? C.auction : C.combrok);
+    const k = weighted(sel), ky = weighted(yearAll);
+    $('#mi-gauge-sub').textContent = lo === hi ? `Sale ${pad2(lo)}, ${state.year}` : `Sales ${pad2(lo)}–${pad2(hi)}, ${state.year}`;
+    gauge($('#mi-gauge'), k.abs, sel.length < yearAll.length ? ky.abs : null);
+    renderStandouts(sel, yearAll);
+    renderYoy(sel, priorAll, yearAll);
+    renderTable(sel, compareAll);
   }
 
-  const W = 680, H = 280;
-  const PAD_L = 64;
-  const PAD_R = 18;
-  const PAD_T = 18;
-  const PAD_B = 54; // a bit more space for x-ticks
+  function updatedLine() {
+    const parts = [];
+    for (const tea of ['ctc', 'orthodox']) for (const src of ['broker', 'auction']) {
+      const r = data[tea][src];
+      if (r.length) parts.push({ tea, src, l: r[r.length - 1] });
+    }
+    if (!parts.length) { $('#mi-updated').innerHTML = 'No market data uploaded yet'; return; }
+    const newest = parts.reduce((a, b) => (b.l.year * 100 + b.l.sale > a.l.year * 100 + a.l.sale ? b : a));
+    $('#mi-updated').innerHTML = `<strong>Sale ${pad2(newest.l.sale)} · ${newest.l.year}</strong> <span class="mi-updated__src">${TEA_LABEL[newest.tea]} · ${SRC_LABEL[newest.src]}</span>`;
+  }
 
-  const xs = points.map(p => p.x);
-  const ys = points.map(p => p.y);
-
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  let minY = Math.min(...ys), maxY = Math.max(...ys);
-
-  if (minY === maxY) { minY -= 1; maxY += 1; }
-  const yPad = (maxY - minY) * 0.12;
-  minY -= yPad; maxY += yPad;
-
-  const xScale = (x) =>
-    PAD_L + ((x - minX) / (maxX - minX || 1)) * (W - PAD_L - PAD_R);
-
-  const yScale = (y) =>
-    (H - PAD_B) - ((y - minY) / (maxY - minY || 1)) * (H - PAD_T - PAD_B);
-
-  const d = points
-    .map((p,i) => `${i===0?'M':'L'} ${xScale(p.x).toFixed(1)} ${yScale(p.y).toFixed(1)}`)
-    .join(' ');
-
-  // Y ticks
-  const tickCount = Math.max(2, ticks);
-  const yTickVals = Array.from({ length: tickCount }, (_, i) => {
-    const t = i / (tickCount - 1);
-    return minY + t * (maxY - minY);
+  /* ---------------- share / CSV ---------------- */
+  const toast = (msg) => { const t = $('#mi-toast'); t.textContent = msg; t.classList.add('is-on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('is-on'), 2200); };
+  $('#mi-share').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(location.href); toast('Link to this view copied'); }
+    catch { toast('Copy the address bar to share this view'); }
+  });
+  $('#mi-csv').addEventListener('click', () => {
+    if (!tableRows.length) { toast('Nothing to download for this view'); return; }
+    const cmp = state.src === 'compare' ? yearRows(rowsOf(state.tea, 'auction'), state.year) : null;
+    const head = ['Year', 'Sale', 'Lots offered', 'Lots sold', 'Kg offered', 'Kg sold', 'Absorption %', 'Avg price USD/kg'].concat(cmp ? ['Auction avg price USD/kg'] : []);
+    const lines = [head].concat(tableRows.slice().sort((a, b) => a.sale - b.sale).map((r) => {
+      const a = cmp?.find((x) => x.sale === r.sale);
+      return [r.year, r.sale, r.lotsOffered, r.lotsSold, r.qtyOffered, r.qtySold, r.abs.toFixed(2), r.price.toFixed(2)].concat(cmp ? [a ? a.price.toFixed(2) : ''] : []);
+    }));
+    const blob = new Blob([lines.map((l) => l.join(',')).join('\r\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `combrok-${state.tea}-${state.src}-${state.year}-sales-${pad2(Math.min(state.from, state.to))}-${pad2(Math.max(state.from, state.to))}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('CSV downloaded');
   });
 
-  // ✅ X ticks (Sale numbers)
-  // Use each point’s x (sale no) as a tick, but if too many points, skip some
-  const maxXTicks = 10;
-  const step = Math.ceil(points.length / maxXTicks);
-  const xTickPoints = points.filter((_, i) => i % step === 0);
+  /* ---------------- resize ---------------- */
+  let rt = 0, lastW = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (Math.abs(window.innerWidth - lastW) < 8) return;
+    lastW = window.innerWidth;
+    clearTimeout(rt);
+    rt = setTimeout(() => { render(); renderWeekly(); }, 180);
+  });
 
-  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.setAttribute('width','100%');
-  svg.setAttribute('height','100%');
+  /* ---------------- data loading (live) ----------------
+     Every file is fetched with cache:'no-store' (and the server sends
+     Cache-Control: no-cache for /assets/data/), so each check sees the
+     newest upload. While the page is open it re-checks every 60 seconds
+     and whenever the tab becomes visible again; if anything changed, the
+     dashboard re-renders in place, keeping the visitor's current filters. */
+  const FILES = [['ctc', 'broker'], ['ctc', 'auction'], ['orthodox', 'broker'], ['orthodox', 'auction']];
+  let signature = '';
 
-  svg.innerHTML = `
-    <!-- Axes -->
-    <path d="M ${PAD_L} ${H-PAD_B} L ${W-PAD_R} ${H-PAD_B}" stroke="rgba(148,163,184,.55)" stroke-width="1"/>
-    <path d="M ${PAD_L} ${PAD_T} L ${PAD_L} ${H-PAD_B}" stroke="rgba(148,163,184,.55)" stroke-width="1"/>
-
-    <!-- Y grid + ticks -->
-    ${yTickVals.map(v => {
-      const y = yScale(v);
-      return `
-        <path d="M ${PAD_L} ${y} L ${W-PAD_R} ${y}" stroke="rgba(148,163,184,.18)" stroke-width="1"/>
-        <text x="${PAD_L-10}" y="${y+4}" text-anchor="end"
-              fill="rgba(100,116,139,.92)" font-size="11" font-weight="800">${yFmt(v)}</text>
-      `;
-    }).join('')}
-
-    <!-- ✅ X ticks (Sale numbers) -->
-    ${xTickPoints.map(p => {
-      const x = xScale(p.x);
-      return `
-        <path d="M ${x} ${H-PAD_B} L ${x} ${H-PAD_B+5}" stroke="rgba(148,163,184,.55)" stroke-width="1"/>
-        <text x="${x}" y="${H-PAD_B+20}" text-anchor="middle"
-              fill="rgba(100,116,139,.95)" font-size="11" font-weight="900">${p.x}</text>
-      `;
-    }).join('')}
-
-    <!-- Axis labels -->
-    <text x="${(PAD_L + (W-PAD_R))/2}" y="${H-12}" text-anchor="middle"
-          fill="rgba(30,41,59,.95)" font-size="12" font-weight="900">${xLabel}</text>
-
-    <text x="16" y="${(PAD_T + (H-PAD_B))/2}" text-anchor="middle"
-          fill="rgba(30,41,59,.95)" font-size="12" font-weight="900"
-          transform="rotate(-90 16 ${(PAD_T + (H-PAD_B))/2})">${yLabel}</text>
-
-    <!-- Line -->
-    <path d="${d}" fill="none" stroke="currentColor" stroke-width="3"/>
-
-    <!-- Points + optional labels -->
-    ${points.map(p => {
-      const cx = xScale(p.x);
-      const cy = yScale(p.y);
-      const label = pointFmt ? pointFmt(p.y) : '';
-      return `
-        <circle cx="${cx}" cy="${cy}" r="4.2" fill="currentColor"></circle>
-        ${pointFmt ? `
-          <text x="${cx}" y="${cy-10}" text-anchor="middle"
-                fill="rgba(15,23,42,.85)" font-size="11" font-weight="900">${label}</text>
-        ` : ``}
-        <title>Sale ${p.x}: ${yFmt(p.y)}</title>
-      `;
-    }).join('')}
-  `;
-
-  el.style.color = '#218CCF';
-  el.appendChild(svg);
-}
-
-  function niceTicks(min, max, count = 4) {
-    if (min === max) return [min];
-    const step = (max - min) / count;
-    return Array.from({ length: count + 1 }, (_, i) => min + step * i);
+  async function loadAll() {
+    const res = await Promise.all([...FILES.map(([t, s]) => loadJson(`/assets/data/${t}-${s}.json`)), loadJson('/assets/data/sale-highlights.json')]);
+    return { res, sig: JSON.stringify(res) };
   }
 
-  function renderStackedBars(el, rows, { xLabel='Sale No.', yLabel='Quantity (kg)' } = {}) {
-    if (!el) return;
-    el.innerHTML = '';
-    if (!rows.length) { el.innerHTML = `<div class="chart-empty">No chart data</div>`; return; }
-
-    const W = 720, H = 300;
-    const PAD_L = 64, PAD_R = 20, PAD_T = 36, PAD_B = 56;
-
-    const max = Math.max(...rows.map(r => r.offered), 1);
-    const gap = 12;
-    const barW = Math.max(12, ((W - PAD_L - PAD_R) / rows.length) - gap);
-
-    const yScale = (v) => (H - PAD_B) - ((v / max) * (H - PAD_T - PAD_B));
-    const yTicks = niceTicks(0, max, 4);
-
-    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.setAttribute('width','100%');
-    svg.setAttribute('height','100%');
-
-    el.style.color = '#0A4E73';
-
-    svg.innerHTML = `
-      <!-- Axes -->
-      <path d="M ${PAD_L} ${H-PAD_B} L ${W-PAD_R} ${H-PAD_B}" stroke="rgba(148,163,184,.55)" stroke-width="1"/>
-      <path d="M ${PAD_L} ${PAD_T} L ${PAD_L} ${H-PAD_B}" stroke="rgba(148,163,184,.55)" stroke-width="1"/>
-
-      <!-- Y ticks -->
-      ${yTicks.map(t => {
-        const y = yScale(t);
-        return `
-          <path d="M ${PAD_L} ${y} L ${W-PAD_R} ${y}" stroke="rgba(148,163,184,.18)" stroke-width="1"/>
-          <text x="${PAD_L-10}" y="${y+4}" text-anchor="end"
-                fill="rgba(100,116,139,.92)" font-size="11" font-weight="800">${fmtShort(t)}</text>
-        `;
-      }).join('')}
-
-      <!-- Bars -->
-      ${rows.map((r,i) => {
-        const x = PAD_L + i * (barW + gap);
-
-        const yOff = yScale(r.offered);
-        const ySold = yScale(r.sold);
-
-        const hOff = (H - PAD_B) - yOff;
-        const hSold = (H - PAD_B) - ySold;
-
-        return `
-          <rect x="${x.toFixed(1)}" y="${yOff.toFixed(1)}" width="${barW.toFixed(1)}" height="${hOff.toFixed(1)}"
-                rx="10" fill="currentColor" opacity="0.18"></rect>
-          <rect x="${x.toFixed(1)}" y="${ySold.toFixed(1)}" width="${barW.toFixed(1)}" height="${hSold.toFixed(1)}"
-                rx="10" fill="currentColor" opacity="0.55"></rect>
-
-          <text x="${(x + barW/2).toFixed(1)}" y="${H-PAD_B+18}" text-anchor="middle"
-                fill="rgba(100,116,139,.95)" font-size="11" font-weight="900">${r.x}</text>
-
-          <title>Sale ${r.x}
-Offered: ${fmtInt(r.offered)} kg
-Sold: ${fmtInt(r.sold)} kg</title>
-        `;
-      }).join('')}
-
-      <!-- Legend -->
-      <g transform="translate(${PAD_L}, ${PAD_T-18})">
-        <rect x="0" y="0" width="10" height="10" rx="2" fill="currentColor" opacity="0.18"></rect>
-        <text x="14" y="9" font-size="11" font-weight="900" fill="rgba(30,41,59,.90)">Offered</text>
-
-        <rect x="86" y="0" width="10" height="10" rx="2" fill="currentColor" opacity="0.55"></rect>
-        <text x="100" y="9" font-size="11" font-weight="900" fill="rgba(30,41,59,.90)">Sold</text>
-      </g>
-
-      <!-- Axis labels -->
-      <text x="${(PAD_L + (W-PAD_R))/2}" y="${H-16}" text-anchor="middle"
-            fill="rgba(30,41,59,.95)" font-size="12" font-weight="900">${xLabel}</text>
-
-      <text x="16" y="${(PAD_T + (H-PAD_B))/2}" text-anchor="middle"
-            fill="rgba(30,41,59,.95)" font-size="12" font-weight="900"
-            transform="rotate(-90 16 ${(PAD_T + (H-PAD_B))/2})">${yLabel}</text>
-    `;
-
-    el.appendChild(svg);
+  function apply(res) {
+    FILES.forEach(([t, s], i) => { data[t][s] = res[i].map(normalize).filter((r) => r.year && r.sale).sort((x, y) => x.year - y.year || x.sale - y.sale); });
+    highlights = res[4].filter((x) => x && x.year && x.sale);
   }
 
-  // Donut = Absorption
-  function renderDonut(el, sold, offered) {
-    if (!el) return;
-    el.innerHTML = '';
+  async function refresh() {
+    if (document.hidden) return;
+    const { res, sig } = await loadAll();
+    if (!sig || sig === signature) return;
+    // If the visitor was looking at the latest year / latest weekly report,
+    // follow the new data forward; otherwise keep exactly what they chose.
+    const rows = rowsOf(state.tea, primaryKey());
+    const maxYear = rows.length ? rows[rows.length - 1].year : 0;
+    const maxSale = yearRows(rows, state.year).slice(-1)[0]?.sale || 0;
+    const followYear = state.year === maxYear;
+    const followTo = state.to === maxSale;
+    const latestWeekly = highlights.reduce((m, h) => Math.max(m, h.year * 100 + h.sale), 0);
+    const followWeekly = !state.weekly || state.weekly === latestWeekly;
 
-    const total = Math.max(offered, 0);
-    const s = Math.max(sold, 0);
-    const pct = total > 0 ? s / total : 0;
+    signature = sig;
+    apply(res);
 
-    const size = 260, r = 84, cx = size/2, cy = size/2;
-    const circ = 2 * Math.PI * r;
-
-    el.style.color = '#22c55e';
-
-    el.innerHTML = `
-      <svg viewBox="0 0 ${size} ${size}" width="100%" height="100%">
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(148,163,184,.25)" stroke-width="18"></circle>
-        <circle cx="${cx}" cy="${cy}" r="${r}"
-                fill="none" stroke="currentColor" stroke-width="18"
-                stroke-linecap="round"
-                transform="rotate(-90 ${cx} ${cy})"
-                stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"></circle>
-
-        <text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="30" font-weight="950" fill="#0f172a">
-          ${(pct * 100).toFixed(1)}%
-        </text>
-        <text x="${cx}" y="${cy + 18}" text-anchor="middle" font-size="12" font-weight="900" fill="#64748b">
-          Absorption
-        </text>
-        
-      </svg>
-    `;
-  }
-
-  // -----------------------------
-  // State
-  // -----------------------------
-  let DATA_BROKER = [];
-  let DATA_AUCTION = [];
-
-  // -----------------------------
-  // Main apply
-  // -----------------------------
-  function applyFilters(){
-    const f = getFilters();
-    if (rangeLbl) rangeLbl.textContent = labelFor(f);
-
-    const range = f.all ? null : clampRange(f.from, f.to);
-
-    // -------- COMBROK --------
-    const brokerYear = rowsForYear(DATA_BROKER, f.year);
-
-    const brokerScope = (!range)
-      ? brokerYear
-      : brokerYear.filter(r => r.sale >= range.lo && r.sale <= range.hi);
-
-    const brokerUsed = brokerScope.length ? brokerScope : brokerYear;
-
-    renderKpis(kpiCombrok, brokerUsed);
-    renderSummary(summaryCombrok, brokerUsed, f);
-    renderTableCombrok(brokerYear);
-
-    // Avg Price trend
-    renderLineChart(
-      chartPriceTrendC,
-      brokerYear.map(r => ({ x: r.sale, y: num(r.avgPriceUsdKg) })),
-      {
-        xLabel: 'Sale No.',
-        yLabel: 'Avg Price (USD/kg)',
-        yFmt: (v) => Number(v).toFixed(2),
-        pointFmt: (v) => Number(v).toFixed(2),
-        ticks: 4
-      }
-    );
-
-    // Qty offered vs sold
-    renderStackedBars(
-      chartQtyStackedC,
-      brokerYear.map(r => ({ x: r.sale, offered: num(r.qtyOfferedKg), sold: num(r.qtySoldKg) })),
-      { xLabel: 'Sale No.', yLabel: 'Quantity (kg)' }
-    );
-
-    // Absorption donut + Quantity Sold Trend
-    const brokerLast = brokerUsed[brokerUsed.length - 1] || null;
-    if (brokerLast) {
-      renderDonut(chartAbsorptionC, brokerLast.qtySoldKg, brokerLast.qtyOfferedKg);
-
-      renderLineChart(
-        chartQtyTrendC,
-        brokerYear.map(r => ({ x: r.sale, y: num(r.qtySoldKg) })),
-        {
-          xLabel: 'Sale No.',
-          yLabel: 'Qty Sold (kg)',
-          yFmt: (v) => fmtShort(v),
-          pointFmt: (v) => fmtShort(v),
-          ticks: 4
-        }
-      );
-    } else {
-      if (chartAbsorptionC) chartAbsorptionC.innerHTML = `<div class="chart-empty">No chart data</div>`;
-      if (chartQtyTrendC) chartQtyTrendC.innerHTML = `<div class="chart-empty">No chart data</div>`;
+    if (followYear) {
+      const r2 = rowsOf(state.tea, primaryKey());
+      const ny = r2.length ? r2[r2.length - 1].year : state.year;
+      if (ny !== state.year) { state.year = ny; state.from = state.to = 0; }
+      else if (followTo) state.to = yearRows(r2, state.year).slice(-1)[0]?.sale || state.to;
     }
-
-    // -------- AUCTION --------
-    const auctionYear = rowsForYear(DATA_AUCTION, f.year);
-
-    const auctionScope = (!range)
-      ? auctionYear
-      : auctionYear.filter(r => r.sale >= range.lo && r.sale <= range.hi);
-
-    const auctionUsed = auctionScope.length ? auctionScope : auctionYear;
-
-    renderKpis(kpiAuction, auctionUsed);
-    renderSummary(summaryAuction, auctionUsed, f);
-
-    renderLineChart(
-      chartPriceTrendA,
-      auctionYear.map(r => ({ x: r.sale, y: num(r.avgPriceUsdKg) })),
-      {
-        xLabel: 'Sale No.',
-        yLabel: 'Avg Price (USD/kg)',
-        yFmt: (v) => Number(v).toFixed(2),
-        pointFmt: (v) => Number(v).toFixed(2),
-        ticks: 4
-      }
-    );
-
-    renderStackedBars(
-      chartQtyStackedA,
-      auctionYear.map(r => ({ x: r.sale, offered: num(r.qtyOfferedKg), sold: num(r.qtySoldKg) })),
-      { xLabel: 'Sale No.', yLabel: 'Quantity (kg)' }
-    );
-
-    const auctionLast = auctionUsed[auctionUsed.length - 1] || null;
-    if (auctionLast) {
-      renderDonut(chartAbsorptionA, auctionLast.qtySoldKg, auctionLast.qtyOfferedKg);
-
-      renderLineChart(
-        chartQtyTrendA,
-        auctionYear.map(r => ({ x: r.sale, y: num(r.qtySoldKg) })),
-        {
-          xLabel: 'Sale No.',
-          yLabel: 'Qty Sold (kg)',
-          yFmt: (v) => fmtShort(v),
-          pointFmt: (v) => fmtShort(v),
-          ticks: 4
-        }
-      );
-    } else {
-      if (chartAbsorptionA) chartAbsorptionA.innerHTML = `<div class="chart-empty">No chart data</div>`;
-      if (chartQtyTrendA) chartQtyTrendA.innerHTML = `<div class="chart-empty">No chart data</div>`;
-    }
+    if (followWeekly) state.weekly = 0;
+    updatedLine();
+    render();
+    renderWeekly();
+    toast('New market data loaded');
   }
 
-  function setDefaultLatest(){
-    const years = uniqueSorted([
-      ...DATA_BROKER.map(r => r.year),
-      ...DATA_AUCTION.map(r => r.year),
-    ]).filter(Boolean);
-
-    const latestYear = years[years.length - 1] || 0;
-
-    const brokerYear = rowsForYear(DATA_BROKER, latestYear);
-    const auctionYear = rowsForYear(DATA_AUCTION, latestYear);
-
-    const sales = uniqueSorted([
-      ...brokerYear.map(r => r.sale),
-      ...auctionYear.map(r => r.sale),
-    ]).filter(Boolean);
-
-    const latestSale = sales.length ? sales[sales.length - 1] : 0;
-
-    setSelectOptions(yearEl, years, 'All');
-    if (yearEl) yearEl.value = latestYear ? String(latestYear) : '';
-
-    setSelectOptions(fromEl, sales, 'From');
-    setSelectOptions(toEl, sales, 'To');
-
-    if (fromEl) fromEl.value = '';
-    if (toEl) toEl.value = '';
-
-    if (allSales) allSales.checked = true;
-
-    if (rangeLbl) {
-      rangeLbl.textContent = `Year ${latestYear} — All sales (Latest: Sale ${String(latestSale).padStart(2,'0')})`;
-    }
-  }
-
-  function rebuildSalesForSelectedYear(){
-    const year = num(yearEl?.value, 0);
-    const brokerYear = rowsForYear(DATA_BROKER, year);
-    const auctionYear = rowsForYear(DATA_AUCTION, year);
-
-    const sales = uniqueSorted([
-      ...brokerYear.map(r => r.sale),
-      ...auctionYear.map(r => r.sale),
-    ]).filter(Boolean);
-
-    setSelectOptions(fromEl, sales, 'From');
-    setSelectOptions(toEl, sales, 'To');
-
-    if (fromEl) fromEl.value = '';
-    if (toEl) toEl.value = '';
-  }
-
-  // -----------------------------
-  // Load + init
-  // -----------------------------
   (async () => {
-    try {
-      const [brokerJson, auctionJson] = await Promise.all([
-        fetchJson(DATA_SOURCES.broker),
-        fetchJson(DATA_SOURCES.auction),
-      ]);
+    const { res, sig } = await loadAll();
+    signature = sig;
+    apply(res);
+    if (!data[state.tea].broker.length && !data[state.tea].auction.length) state.tea = (data.ctc.broker.length || data.ctc.auction.length) ? 'ctc' : 'orthodox';
+    if (!data[state.tea][primaryKey()].length) state.src = data[state.tea].broker.length ? 'broker' : 'auction';
+    if (state.src === 'compare' && !(data[state.tea].broker.length && data[state.tea].auction.length)) state.src = 'broker';
+    updatedLine();
+    render();
+    renderWeekly();
+    root.classList.add('is-ready');
 
-      // ✅ Supports both new array JSON and older object formats
-      DATA_BROKER = unwrapArray(brokerJson, ['broker_sale','broker_sales','data'])
-        .map(normalizeRow)
-        .filter(r => r.year && r.sale)
-        .sort(sortByYearSale);
-
-      DATA_AUCTION = unwrapArray(auctionJson, ['auction_sales','auction_sale','data'])
-        .map(normalizeRow)
-        .filter(r => r.year && r.sale)
-        .sort(sortByYearSale);
-
-      // Debug (open DevTools > Console)
-      console.log('[MarketReports] Broker rows:', DATA_BROKER.length, DATA_BROKER);
-      console.log('[MarketReports] Auction rows:', DATA_AUCTION.length, DATA_AUCTION);
-
-      setDefaultLatest();
-      applyFilters();
-    } catch (e) {
-      console.error(e);
-
-      if (summaryCombrok) {
-        summaryCombrok.innerHTML = `
-          <div style="padding:14px;color:#b91c1c;">
-            Failed to load report data. Check:
-            <code>${DATA_SOURCES.broker}</code> and <code>${DATA_SOURCES.auction}</code>
-          </div>
-        `;
-      }
-
-      if (rowsCombrok) {
-        rowsCombrok.innerHTML = `
-          <tr><td colspan="6" style="padding:14px;color:#b91c1c;">
-            Failed to load broker data.
-          </td></tr>
-        `;
-      }
-
-      if (summaryAuction) {
-        summaryAuction.innerHTML = `
-          <div style="padding:14px;color:#b91c1c;">
-            Failed to load auction data. Check:
-            <code>${DATA_SOURCES.auction}</code>
-          </div>
-        `;
-      }
-    }
+    setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   })();
-
-  // -----------------------------
-  // Events
-  // -----------------------------
-  if (yearEl) {
-    yearEl.addEventListener('change', () => {
-      rebuildSalesForSelectedYear();
-      if (allSales) allSales.checked = true;
-      applyFilters();
-    });
-  }
-
-  // If user picks a range, auto-uncheck "All"
-  const onRangePick = () => {
-    if (allSales) allSales.checked = false;
-    applyFilters();
-  };
-  if (fromEl) fromEl.addEventListener('change', onRangePick);
-  if (toEl) toEl.addEventListener('change', onRangePick);
-
-  if (allSales) {
-    allSales.addEventListener('change', () => {
-      if (allSales.checked) {
-        if (fromEl) fromEl.value = '';
-        if (toEl) toEl.value = '';
-      }
-      applyFilters();
-    });
-  }
-
-  if (applyBtn) applyBtn.addEventListener('click', applyFilters);
-
-  if (clearBtn) {
-    clearBtn.addEventListener('click', () => {
-      setDefaultLatest();
-      applyFilters();
-    });
-  }
-});
+})();

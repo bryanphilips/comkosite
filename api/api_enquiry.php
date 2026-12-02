@@ -121,14 +121,14 @@ try {
   }
 
   // ----- Email subject/body
-  $subject = preg_replace('/[\r\n]+/', ' ', "Enquiry: {$safeTopic} — {$name}");
+  $subject = preg_replace('/[\r\n]+/', ' ', "Enquiry: {$safeTopic}, from {$name}");
 
   $bodyAdmin = implode("\r\n", [
     'New website enquiry',
     '',
     'Name:  ' . $name,
     'Email: ' . $email,
-    'Phone: ' . ($tel ?: '—'),
+    'Phone: ' . ($tel ?: 'Not provided'),
     'Topic: ' . $safeTopic,
     '',
     'Message:',
@@ -155,24 +155,10 @@ try {
       $m->SMTPDebug = 0; // change to 2 if you want verbose output in logs
     }
 
-    if (defined('SMTP_HOST') && SMTP_HOST && defined('SMTP_USER') && SMTP_USER && defined('SMTP_PASS') && SMTP_PASS) {
-      $m->isSMTP();
-      $m->Host = SMTP_HOST;
-      $m->Port = (int)(SMTP_PORT ?? 587);
-      $m->SMTPAuth = true;
-      $m->Username = SMTP_USER;
-      $m->Password = SMTP_PASS;
-
-      $sec = strtolower((string)(SMTP_SECURE ?? 'tls'));
-      $m->SMTPSecure = ($sec === 'ssl')
-        ? \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS
-        : \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
-    } else {
-      $m->isMail();
-    }
+    configure_mailer($m);
 
     $m->setFrom((string)SMTP_FROM_EMAIL, (string)SMTP_FROM_NAME);
-    $m->addAddress((string)NOTIFY_TO_EMAIL, (string)NOTIFY_TO_NAME);
+    $m->addAddress((string)NOTIFY_TEA_EMAIL, (string)NOTIFY_TEA_NAME);
     $m->addReplyTo($email, $name);
     $m->Subject = $subject;
     $m->Body = $bodyAdmin;
@@ -185,7 +171,7 @@ try {
 
     // fallback helper
     if (function_exists('send_mail')) {
-      $okAdmin = (bool)@send_mail(NOTIFY_TO_EMAIL, NOTIFY_TO_NAME, $subject, $bodyAdmin);
+      $okAdmin = (bool)@send_mail(NOTIFY_TEA_EMAIL, NOTIFY_TEA_NAME, $subject, $bodyAdmin);
     }
   }
 
@@ -200,9 +186,9 @@ try {
     $htmlAck = email_template_render($tpl, [
       'subject'       => 'Enquiry Received',
       'app_name'      => APP_NAME,
-      'app_tagline'   => 'Tea Brokerage • Insights • Auction Services',
+      'app_tagline'   => 'Tea Broker • Insights • Auction Services',
       'portal_url'    => APP_URL,
-      'support_email' => NOTIFY_TO_EMAIL,
+      'support_email' => NOTIFY_TEA_EMAIL,
       'name'          => $name,
       'topic'         => $safeTopic,
       'message'       => $message,
@@ -220,7 +206,7 @@ try {
     $message,
     "",
     "We’ll reply shortly.",
-    "— " . APP_NAME . " (" . APP_URL . ")",
+    APP_NAME . " (" . APP_URL . ")",
   ]);
 
   try {
@@ -228,25 +214,11 @@ try {
       $ack = new \PHPMailer\PHPMailer\PHPMailer(true);
       $ack->CharSet = 'UTF-8';
 
-      if (defined('SMTP_HOST') && SMTP_HOST && defined('SMTP_USER') && SMTP_USER && defined('SMTP_PASS') && SMTP_PASS) {
-        $ack->isSMTP();
-        $ack->Host = SMTP_HOST;
-        $ack->Port = (int)(SMTP_PORT ?? 587);
-        $ack->SMTPAuth = true;
-        $ack->Username = SMTP_USER;
-        $ack->Password = SMTP_PASS;
-
-        $sec = strtolower((string)(SMTP_SECURE ?? 'tls'));
-        $ack->SMTPSecure = ($sec === 'ssl')
-          ? \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS
-          : \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
-      } else {
-        $ack->isMail();
-      }
+      configure_mailer($ack);
 
       $ack->setFrom((string)SMTP_FROM_EMAIL, (string)SMTP_FROM_NAME);
       $ack->addAddress($email, $name);
-      $ack->addReplyTo((string)NOTIFY_TO_EMAIL, (string)SMTP_FROM_NAME);
+      $ack->addReplyTo((string)NOTIFY_TEA_EMAIL, (string)SMTP_FROM_NAME);
       $ack->Subject = 'We received your enquiry';
 
       if ($htmlAck !== '') {

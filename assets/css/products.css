@@ -61,7 +61,7 @@
 }
 .tea-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, .12);
+  box-shadow: 0 0 0 1px rgba(18,216,224,.15), 0 16px 36px rgba(0, 0, 0, .12);
 }
 
 /* ===== Media (Image fills full width) ===== */
@@ -185,16 +185,18 @@
   background: linear-gradient(90deg, #EAF6FC, #CFEAF7);
 }
 .cta-wide .btn {
-  background: #218CCF;
+  background: linear-gradient(135deg,#0A4E73,#218CCF,#12D8E0);
   color: #fff;
   text-decoration: none;
   padding: 10px 18px;
   border-radius: 999px;
   font-weight: 600;
+  box-shadow: 0 8px 20px rgba(33, 140, 207, .22);
+  transition: transform .18s ease, box-shadow .18s ease;
 }
 .cta-wide .btn:hover {
-  background: #0A68A0;
-  box-shadow: 0 6px 16px rgba(33, 140, 207, .25);
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px rgba(18,216,224,.18), 0 14px 30px rgba(18,216,224,.22);
 }
 
 /* ===== Premium Grade Table ===== */
@@ -236,7 +238,7 @@
 .grade-table tbody tr:hover td { background: #f5faff; }
 
 .grade-table tbody tr.section td {
-  background: #0A4E73;
+  background: linear-gradient(90deg,#0A4E73,#0F6DA9);
   color: #fff;
   font-weight: 800;
   letter-spacing: .3px;

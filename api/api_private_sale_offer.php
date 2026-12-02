@@ -95,7 +95,7 @@ try {
     );
   }
   $adminBody = implode("\r\n", [
-    'Private Sale — Offer',
+    'Private Sale Offer',
     'Ref:    ' . $ref,
     'Date:   ' . $dateStr,
     '',
@@ -111,7 +111,7 @@ try {
 
   // Send admin (UTF-8 handled in send_mail)
   $adminSubject = "Private Sale Offer from {$name} ({$gardenMark})";
-  $okAdmin = send_mail(NOTIFY_TO_EMAIL, NOTIFY_TO_NAME, $adminSubject, $adminBody);
+  $okAdmin = send_mail(NOTIFY_SALES_EMAIL, NOTIFY_SALES_NAME, $adminSubject, $adminBody);
   if (!$okAdmin) fail('Message could not be sent. Please try later.', 500);
 
   // Build HTML table for ack
@@ -149,7 +149,7 @@ try {
     'lines_html'    => $tableHtml,               // RAW
     'contact_me'    => ($contactMe ? 'Yes' : 'No'),
     'portal_url'    => APP_URL,
-    'support_email' => NOTIFY_TO_EMAIL,
+    'support_email' => NOTIFY_SALES_EMAIL,
   ];
   $html = is_file($tplPath) ? email_template_render($tplPath, $vars, ['lines_html']) : '';
 
@@ -165,7 +165,7 @@ try {
     "Contact me: " . ($contactMe ? 'Yes' : 'No'),
     "",
     "We’ll contact you shortly.",
-    "— " . APP_NAME . " (" . APP_URL . ")",
+    APP_NAME . " (" . APP_URL . ")",
   ]);
 
   // Send ack (UTF-8 handled by send_mail)

@@ -4,18 +4,22 @@ Thumbs.db
 .idea/
 .vscode/
 
-# Runtime/Uploads (adjust if you store uploads elsewhere)
+# Runtime/Uploads
 storage/
 uploads/
+cache/
 
-# Composer (if used)
+# Composer: vendor is rebuilt on deploy; composer.lock IS committed so every
+# environment installs the exact same, tested library versions.
 vendor/
-composer.lock
 
 # Node (if you ever add a build)
 node_modules/
 dist/
 
-# Env
+# Secrets
 .env
-# all good
+
+# Local-only safety copies
+_backups/
+_to_delete/

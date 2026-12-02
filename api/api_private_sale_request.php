@@ -39,20 +39,41 @@ try {
   if (!empty($data['hp'] ?? '')) fail('Bot detected.', 400);
 
   // Fields
-  $name       = trim((string)($data['name'] ?? ''));
-  $phone      = trim((string)($data['phone'] ?? ''));
-  $email      = trim((string)($data['email'] ?? ''));
-  $teaTypes   = (array)($data['teaTypes'] ?? []);
-  $gardenMark = trim((string)($data['gardenMark'] ?? ''));
-  $grade      = trim((string)($data['grade'] ?? ''));
-  $packages   = trim((string)($data['packages'] ?? ''));
-  $netWeight  = trim((string)($data['netWeight'] ?? ''));
+  $name     = trim((string)($data['name'] ?? ''));
+  $phone    = trim((string)($data['phone'] ?? ''));
+  $email    = trim((string)($data['email'] ?? ''));
+  $teaTypes = (array)($data['teaTypes'] ?? []);
+  $rows     = (array)($data['rows'] ?? []);
 
-  if ($name === '' || $phone === '' || $email === '' || $grade === '' || $netWeight === '' || empty($teaTypes)) {
+  if ($name === '' || $phone === '' || $email === '' || empty($teaTypes)) {
     fail('Missing required fields.');
   }
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Invalid email.');
-  if (!is_numeric($netWeight) || (float)$netWeight <= 0) fail('Invalid net weight.');
+  if (empty($rows)) fail('Please provide at least one line.');
+
+  // Normalize + validate each line. Grade and Net Weight are required per
+  // line (matches the form's markup); Garden Mark and Packages are optional.
+  $lines = [];
+  foreach ($rows as $i => $r) {
+    $gardenMark = trim((string)($r['gardenMark'] ?? ''));
+    $grade      = trim((string)($r['grade'] ?? ''));
+    $packages   = trim((string)($r['packages'] ?? ''));
+    $netWeight  = trim((string)($r['netWeight'] ?? ''));
+
+    if ($grade === '' || $netWeight === '') {
+      fail('Grade and Net Weight are required for every line (row '.($i + 1).').');
+    }
+    if (!is_numeric($netWeight) || (float)$netWeight <= 0) {
+      fail('Invalid net weight (row '.($i + 1).').');
+    }
+
+    $lines[] = [
+      'gardenMark' => $gardenMark,
+      'grade'      => $grade,
+      'packages'   => $packages,
+      'netWeight'  => $netWeight,
+    ];
+  }
 
   // Throttle 60s
   $now = time(); $key = 'ps_req_last'; $last = (int)($_SESSION[$key] ?? 0);
@@ -72,9 +93,19 @@ try {
   $dateStr = date('Y-m-d H:i:s');
   $types   = implode(', ', array_map('strval', $teaTypes));
 
-  // Admin email (plain)
+  // Admin email (plain) — one line per requested lot
+  $linesTxt = [];
+  foreach ($lines as $l) {
+    $linesTxt[] = sprintf(
+      "Garden:%s | Grade:%s | Pkgs:%s | Net kg:%s",
+      ($l['gardenMark'] !== '' ? $l['gardenMark'] : 'Not specified'),
+      $l['grade'],
+      ($l['packages'] !== '' ? $l['packages'] : 'Not specified'),
+      $l['netWeight']
+    );
+  }
   $adminBody = implode("\r\n", [
-    'Private Sale — Request',
+    'Private Sale Request',
     'Ref:    ' . $ref,
     'Date:   ' . $dateStr,
     '',
@@ -82,14 +113,32 @@ try {
     'Phone:  ' . $phone,
     'Email:  ' . $email,
     'Tea:    ' . $types,
-    'Grade:  ' . $grade,
-    'Garden: ' . ($gardenMark !== '' ? $gardenMark : '—'),
-    'Pkgs:   ' . ($packages !== '' ? $packages : '—'),
-    'Net kg: ' . $netWeight,
+    '',
+    'Lines:',
+    implode("\r\n", $linesTxt),
   ]);
 
-  $okAdmin = send_mail(NOTIFY_TO_EMAIL, NOTIFY_TO_NAME, "Private Sale Request from {$name} ({$grade})", $adminBody);
+  $firstGrade = $lines[0]['grade'] ?? '';
+  $okAdmin = send_mail(NOTIFY_SALES_EMAIL, NOTIFY_SALES_NAME, "Private Sale Request from {$name} ({$firstGrade})", $adminBody);
   if (!$okAdmin) fail('Message could not be sent. Please try later.', 500);
+
+  // Build HTML table for ack (same layout pattern as the Offer form's ack)
+  $tableHtml = '<table style="width:100%;border-collapse:collapse;font:14px/1.4 system-ui">'
+             . '<thead><tr>'
+             . '<th style="border:1px solid #e5e7eb;padding:6px 8px;text-align:left">Garden Mark</th>'
+             . '<th style="border:1px solid #e5e7eb;padding:6px 8px;text-align:left">Grade</th>'
+             . '<th style="border:1px solid #e5e7eb;padding:6px 8px;text-align:left">Packages</th>'
+             . '<th style="border:1px solid #e5e7eb;padding:6px 8px;text-align:left">Net Weight (kg)</th>'
+             . '</tr></thead><tbody>';
+  foreach ($lines as $l) {
+    $tableHtml .= '<tr>'
+      . '<td style="border:1px solid #e5e7eb;padding:6px 8px">'.htmlspecialchars($l['gardenMark'] !== '' ? $l['gardenMark'] : 'Not specified').'</td>'
+      . '<td style="border:1px solid #e5e7eb;padding:6px 8px">'.htmlspecialchars($l['grade']).'</td>'
+      . '<td style="border:1px solid #e5e7eb;padding:6px 8px">'.htmlspecialchars($l['packages'] !== '' ? $l['packages'] : 'Not specified').'</td>'
+      . '<td style="border:1px solid #e5e7eb;padding:6px 8px">'.htmlspecialchars($l['netWeight']).'</td>'
+      . '</tr>';
+  }
+  $tableHtml .= '</tbody></table>';
 
   // Ack to user (HTML)
   $tplPath = __DIR__ . '/../templates/email/ack_private_sale_request.html';
@@ -98,46 +147,25 @@ try {
     'ref'           => $ref,
     'date'          => $dateStr,
     'tea_types'     => $types,
-    'garden_mark'   => ($gardenMark !== '' ? $gardenMark : '—'),
-    'grade'         => $grade,
-    'packages'      => ($packages !== '' ? $packages : '—'),
-    'net_weight'    => $netWeight,
+    'lines_html'    => $tableHtml, // RAW
     'app_name'      => APP_NAME,
     'portal_url'    => APP_URL,
-    'support_email' => NOTIFY_TO_EMAIL,
+    'support_email' => NOTIFY_SALES_EMAIL,
   ];
-  $html = is_file($tplPath) ? email_template_render($tplPath, $vars) : '';
+  $html = is_file($tplPath) ? email_template_render($tplPath, $vars, ['lines_html']) : '';
 
   $ackSubj = "We received your Private Sale request (Ref: {$ref})";
-  $ackTxt  = implode("\r\n", [
-    "Hi {$name},",
-    "",
-    "Thanks for your Private Sale request. We’ll respond shortly.",
-    "Reference: {$ref}",
-    "Date: {$dateStr}",
-    "Tea Types: {$types}",
-    "Grade: {$grade}",
-    "Garden Mark: " . $vars['garden_mark'],
-    "Packages: " . $vars['packages'],
-    "Net Weight (kg): {$netWeight}",
-    "",
-    "— " . APP_NAME . " (" . APP_URL . ")",
-  ]);
+  $ackTxtLines = ["Hi {$name},", "", "Thanks for your Private Sale request. We’ll respond shortly.", "Reference: {$ref}", "Date: {$dateStr}", "Tea Types: {$types}", "", "Lines:"];
+  foreach ($linesTxt as $lt) { $ackTxtLines[] = $lt; }
+  $ackTxtLines[] = "";
+  $ackTxtLines[] = APP_NAME . " (" . APP_URL . ")";
+  $ackTxt = implode("\r\n", $ackTxtLines);
 
   if ($html) {
     // Use PHPMailer directly for HTML
     $ack = new \PHPMailer\PHPMailer\PHPMailer(true);
     try {
-      if (SMTP_HOST && SMTP_USER && SMTP_PASS) {
-        $ack->isSMTP();
-        $ack->Host = SMTP_HOST; $ack->Port = SMTP_PORT; $ack->SMTPAuth = true;
-        $sec = strtolower(SMTP_SECURE);
-        $ack->SMTPSecure = ($sec === 'ssl') ? \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS
-                                            : \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
-        $ack->Username = SMTP_USER; $ack->Password = SMTP_PASS;
-      } else {
-        $ack->isMail();
-      }
+      configure_mailer($ack);
       $ack->setFrom(SMTP_FROM_EMAIL, SMTP_FROM_NAME);
       $ack->addAddress($email, $name);
       $ack->Subject = $ackSubj;

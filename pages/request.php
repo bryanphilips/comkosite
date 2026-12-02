@@ -1,14 +1,8 @@
 <?php
 require_once __DIR__ . '/../config.php';
 ?>
-<link rel="stylesheet" href="/assets/css/request.css">
 
-<section class="page-head">
-  <div class="wrap">
-    <h1 class="form-head">Request Data</h1>
-    <p class="sub">Tell us what you need and we’ll prepare the right dataset for you.</p>
-  </div>
-</section>
+<?php require_once __DIR__ . '/../partials/page-hero.php'; page_hero('Request Data', 'Tell us what you need and we’ll prepare the right dataset: historical prices, weekly catalogues or curated market data.', '', 'homepg1'); ?>
 
 <section class="wrap">
   <div id="rq-alert" class="rq-alert hidden" role="alert"></div>
@@ -16,7 +10,7 @@ require_once __DIR__ . '/../config.php';
   <form id="rq-form" class="form-card needs-validation" novalidate>
     <div class="form-grid">
       <div class="form-field">
-        <label for="rq_company">Company / Organization <span class="req">*</span></label>
+        <label for="rq_company">Company / Organisation <span class="req">*</span></label>
         <input id="rq_company" type="text" name="company" required placeholder="e.g., Combrok Limited">
         <div class="invalid-feedback">Please enter your company name.</div>
       </div>
@@ -51,6 +45,14 @@ require_once __DIR__ . '/../config.php';
       </div>
     </div>
 
+    <div class="form-field span-2" style="display:flex;align-items:flex-start;gap:8px;">
+      <input type="checkbox" id="rq_consent" name="consent" value="yes" required style="margin-top:4px;">
+      <label for="rq_consent" style="font-weight:normal;">
+        I agree to Combrok Limited processing my personal data, in line with the
+        Data Protection Act 2020, solely to prepare and share this dataset.
+      </label>
+    </div>
+
     <!-- Honeypot -->
     <input type="text" name="hp" class="hp" tabindex="-1" autocomplete="off">
 
@@ -80,4 +82,4 @@ require_once __DIR__ . '/../config.php';
 </section>
 
 <script src="https://www.google.com/recaptcha/api.js" async defer></script>
-<script defer src="/assets/js/request.js"></script>
+<script defer src="<?= asset_url('/assets/js/request.js') ?>"></script>

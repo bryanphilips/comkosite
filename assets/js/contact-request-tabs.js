@@ -177,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const out = await res.json().catch(() => ({}));
         if (!res.ok || !out.success) throw new Error(out.error || 'Failed to send enquiry.');
 
-        showAlert(true, '✅ Thank you — your enquiry has been sent!');
+        showAlert(true, '✅ Thank you, your enquiry has been sent!');
         enquiryForm.reset();
       } catch (err) {
         showAlert(false, err.message || 'Something went wrong.');
@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const out = await res.json().catch(() => ({}));
         if (!res.ok || !out.success) throw new Error(out.error || 'Failed to submit request.');
 
-        showAlert(true, '✅ Thank you — your data request has been submitted!');
+        showAlert(true, '✅ Thank you, your data request has been submitted!');
         requestForm.reset();
       } catch (err) {
         showAlert(false, err.message || 'Something went wrong.');

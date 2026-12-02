@@ -4,6 +4,6 @@ deployment:
     - export DEPLOYPATH="/home2/ezr3ruser36/_deploy/comksite"
     - if [ -x /opt/cpanel/composer/bin/composer ]; then COMPOSER=/opt/cpanel/composer/bin/composer; elif [ -x /usr/local/bin/composer ]; then COMPOSER=/usr/local/bin/composer; else COMPOSER=composer; fi
     - $COMPOSER install --no-dev --prefer-dist --no-interaction
-    - /usr/bin/rsync -a --delete --exclude='.git' --exclude='.cpanel.yml' ./ "$DEPLOYPATH"/
+    - /usr/bin/rsync -a --delete --exclude='.git' --exclude='.cpanel.yml' --exclude='.env' --exclude='documentation' --exclude='invoices' --exclude='_backups' --exclude='_to_delete' --exclude='deploy' --exclude='tools' --exclude='Dockerfile' --exclude='*.sh' --exclude='assets/data/ctc-broker.json' --exclude='assets/data/ctc-auction.json' --exclude='assets/data/orthodox-broker.json' --exclude='assets/data/orthodox-auction.json' --exclude='assets/data/auction-schedule-current.pdf' --exclude='assets/data/auction-schedule-meta.json' --exclude='assets/data/sale-highlights.json' ./ "$DEPLOYPATH"/
     - /bin/find "$DEPLOYPATH" -type d -exec chmod 755 {} \;
     - /bin/find "$DEPLOYPATH" -type f -exec chmod 644 {} \;

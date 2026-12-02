@@ -4,15 +4,8 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
 $siteKey = RECAPTCHA_SITE_KEY ?? '';
 ?>
-<link rel="stylesheet" href="/assets/css/contact-enquiry.css" />
 
-<section class="hero-contact">
-  <div class="overlay"></div>
-  <div class="wrap">
-    <h1>Contact, Enquiry &amp; Data Requests</h1>
-    <p class="sub-title">Send an enquiry or request market datasets — our team will respond promptly.</p>
-  </div>
-</section>
+<?php require_once __DIR__ . '/../partials/page-hero.php'; page_hero('Contact & Enquiries', 'Send an enquiry to our tea desk or request market datasets; our team will respond promptly.', '', 'plantation_landscape-2'); ?>
 
 <section class="section-pad">
   <div class="container wrap">
@@ -83,6 +76,15 @@ $siteKey = RECAPTCHA_SITE_KEY ?? '';
             <input type="text" name="hp" class="hp" tabindex="-1" autocomplete="off">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8') ?>">
 
+            <div class="form-check mt-3">
+              <input class="form-check-input" type="checkbox" id="enq_consent" name="consent" value="yes" required>
+              <label class="form-check-label" for="enq_consent">
+                I agree to Combrok Limited processing my personal data, in line with the
+                Data Protection Act 2020, to respond to this enquiry and follow up with me as needed.
+              </label>
+              <div class="invalid-feedback">Please confirm your consent before submitting.</div>
+            </div>
+
             <?php if (!empty($siteKey)): ?>
               <div class="mt-3">
                 <div class="g-recaptcha"
@@ -106,8 +108,8 @@ $siteKey = RECAPTCHA_SITE_KEY ?? '';
 
           <p class="text-secondary small mt-3 mb-0">
             Prefer direct email?
-            <a href="mailto:<?= htmlspecialchars(NOTIFY_TO_EMAIL ?? '', ENT_QUOTES, 'UTF-8') ?>">
-              <?= htmlspecialchars(NOTIFY_TO_EMAIL ?? '', ENT_QUOTES, 'UTF-8') ?>
+            <a href="mailto:<?= htmlspecialchars(NOTIFY_TEA_EMAIL ?? '', ENT_QUOTES, 'UTF-8') ?>">
+              <?= htmlspecialchars(NOTIFY_TEA_EMAIL ?? '', ENT_QUOTES, 'UTF-8') ?>
             </a>
           </p>
         </div>
@@ -122,7 +124,7 @@ $siteKey = RECAPTCHA_SITE_KEY ?? '';
         <form id="rq-form" class="form-card needs-validation" novalidate style="margin-top:0;">
           <div class="form-grid">
             <div class="form-field">
-              <label for="rq_company">Company / Organization <span class="req">*</span></label>
+              <label for="rq_company">Company / Organisation <span class="req">*</span></label>
               <input id="rq_company" type="text" name="company" required placeholder="e.g., Combrok Limited">
               <div class="invalid-feedback">Please enter your company name.</div>
             </div>
@@ -157,6 +159,15 @@ $siteKey = RECAPTCHA_SITE_KEY ?? '';
             </div>
           </div>
 
+          <div class="form-check mt-3">
+            <input class="form-check-input" type="checkbox" id="rq_consent" name="consent" value="yes" required>
+            <label class="form-check-label" for="rq_consent">
+              I agree to Combrok Limited processing my personal data, in line with the
+              Data Protection Act 2020, solely to prepare and share this dataset.
+            </label>
+            <div class="invalid-feedback">Please confirm your consent before submitting.</div>
+          </div>
+
           <!-- Honeypot + CSRF -->
           <input type="text" name="hp" class="hp" tabindex="-1" autocomplete="off">
           <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8') ?>">
@@ -189,4 +200,4 @@ $siteKey = RECAPTCHA_SITE_KEY ?? '';
 <?php if (!empty($siteKey)): ?>
   <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 <?php endif; ?>
-<script defer src="/assets/js/contact-request-tabs.js"></script>
+<script defer src="<?= asset_url('/assets/js/contact-request-tabs.js') ?>"></script>

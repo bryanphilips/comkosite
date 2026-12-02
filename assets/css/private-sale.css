@@ -54,9 +54,14 @@ input:focus, select:focus, textarea:focus{
   border-color:#cfeaf7; box-shadow:0 0 0 .2rem rgba(33,140,207,.12);
 }
 .invalid-feedback{ display:none; color:#b42318; font-weight:700; }
-input:invalid ~ .invalid-feedback,
-select:invalid ~ .invalid-feedback,
-textarea:invalid ~ .invalid-feedback{ display:block; }
+/* Only flag a field after the visitor has interacted with it (:user-invalid)
+   or tried to submit (.was-validated) — not on first page load. */
+input:user-invalid ~ .invalid-feedback,
+select:user-invalid ~ .invalid-feedback,
+textarea:user-invalid ~ .invalid-feedback,
+.was-validated input:invalid ~ .invalid-feedback,
+.was-validated select:invalid ~ .invalid-feedback,
+.was-validated textarea:invalid ~ .invalid-feedback{ display:block; }
 
 /* Check row */
 .check-row{ display:flex; gap:14px; flex-wrap:wrap; }
@@ -66,7 +71,7 @@ textarea:invalid ~ .invalid-feedback{ display:block; }
 .table-card{ margin-top:12px; border:1px solid var(--border); border-radius:14px; overflow:hidden; }
 .table-head{
   display:flex; align-items:center; justify-content:space-between;
-  padding:10px 12px; background:linear-gradient(135deg,#0A4E73,#218CCF); color:#fff;
+  padding:10px 12px; background:linear-gradient(135deg,#0A4E73,#218CCF,#12D8E0); color:#fff;
 }
 .table-scroll{ overflow:auto; }
 .ps-table{ width:100%; border-collapse:collapse; }
@@ -83,10 +88,12 @@ textarea:invalid ~ .invalid-feedback{ display:block; }
 /* Buttons */
 .form-actions{ display:flex; gap:10px; align-items:center; justify-content:flex-start; margin-top:14px; }
 .btn{
-  background:var(--brand); color:#fff; border-radius:999px; font-weight:800; padding:.65rem 1.1rem; border:0;
-  display:inline-flex; align-items:center; gap:.55rem; cursor:pointer; transition:filter .2s ease, opacity .2s ease;
+  background:linear-gradient(135deg,#0A4E73,#218CCF,#12D8E0); color:#fff; border-radius:999px; font-weight:800; padding:.65rem 1.1rem; border:0;
+  display:inline-flex; align-items:center; gap:.55rem; cursor:pointer;
+  box-shadow:0 10px 22px rgba(33,140,207,.22);
+  transition:transform .18s ease, box-shadow .18s ease, opacity .2s ease;
 }
-.btn:hover{ filter:brightness(.97); }
+.btn:hover{ transform:translateY(-2px); box-shadow:0 0 0 1px rgba(18,216,224,.18), 0 16px 34px rgba(18,216,224,.2); }
 .btn.small{ padding:.4rem .75rem; font-weight:800; }
 .btn[disabled]{ opacity:.6; cursor:not-allowed; }
 .btn.alt{ background:#fff; color:var(--brand-dark); border:1px solid var(--border); }

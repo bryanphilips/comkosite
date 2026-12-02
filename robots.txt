@@ -1,3 +1,6 @@
 User-agent: *
 Allow: /
-Sitemap: https://www.example.com/sitemap.xml
+Disallow: /admin-login
+Disallow: /admin-upload
+Disallow: /api/
+Sitemap: https://combrok.co.ke/sitemap.xml

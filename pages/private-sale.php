@@ -5,14 +5,8 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
 $siteKey = RECAPTCHA_SITE_KEY ?? '';
 ?>
-<link rel="stylesheet" href="/assets/css/private-sale.css">
 
-<section class="page-head">
-  <div class="wrap">
-    <h1 class="form-head">Private Sale</h1>
-    <p class="sub">Request a private sale or offer teas for private sale — quick, secure & efficient.</p>
-  </div>
-</section>
+<?php require_once __DIR__ . '/../partials/page-hero.php'; page_hero('Private Sale', 'Request specific teas for private sale, or offer your invoices to our buyer network (Quick, Secure and Confidential).', '', 'homepg2'); ?>
 
 <section class="wrap">
   <div class="ps-tabs card soft">
@@ -51,32 +45,40 @@ $siteKey = RECAPTCHA_SITE_KEY ?? '';
             <div class="check-row" role="group" aria-labelledby="tea-types-label">
               <label for="ps_req_type_ctc"><input id="ps_req_type_ctc" type="checkbox" name="teaTypes[]" value="CTC"> CTC Tea</label>
               <label for="ps_req_type_orth"><input id="ps_req_type_orth" type="checkbox" name="teaTypes[]" value="Orthodox"> Orthodox Tea</label>
-              <label for="ps_req_type_spec"><input id="ps_req_type_spec" type="checkbox" name="teaTypes[]" value="Specialty"> Specialty Tea</label>
+              <label for="ps_req_type_spec"><input id="ps_req_type_spec" type="checkbox" name="teaTypes[]" value="Speciality"> Speciality Tea</label>
             </div>
             <div class="hint">Select one or more.</div>
           </div>
+        </div>
 
-          <div class="form-field">
-            <label for="ps_req_gmark">Garden Mark <span class="muted">(optional)</span></label>
-            <input id="ps_req_gmark" name="gardenMark" type="text" placeholder="e.g., KERICHO AA">
+        <!-- Dynamic lines: Garden Mark / Grade / Packages / Net Weight -->
+        <div class="table-card">
+          <div class="table-head">
+            <h3 class="h6">Lots Requested</h3>
+            <button type="button" class="btn small add-row" id="ps-req-add-row">+ Add Line</button>
           </div>
+          <div class="table-scroll">
+            <table class="ps-table" id="ps-request-table">
+              <thead>
+                <tr>
+                  <th scope="col">Garden Mark</th>
+                  <th scope="col">Grade</th>
+                  <th scope="col">Packages</th>
+                  <th scope="col">Net Weight (kg)</th>
+                  <th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody><!-- rows injected by JS --></tbody>
+            </table>
+          </div>
+        </div>
 
-          <div class="form-field">
-            <label for="ps_req_grade">Grade Required <span class="req">*</span></label>
-            <input id="ps_req_grade" name="grade" type="text" required placeholder="e.g., BP1 / PF1 / OP">
-            <div class="invalid-feedback">Please specify the grade.</div>
-          </div>
-
-          <div class="form-field">
-            <label for="ps_req_packages">Packages <span class="muted">(optional)</span></label>
-            <input id="ps_req_packages" name="packages" type="text" placeholder="e.g., 50 bags @ 50kg">
-          </div>
-
-          <div class="form-field">
-            <label for="ps_req_net">Net Weight (kg) <span class="req">*</span></label>
-            <input id="ps_req_net" name="netWeight" type="number" min="1" step="0.01" required placeholder="e.g., 2500">
-            <div class="invalid-feedback">Please enter net weight.</div>
-          </div>
+        <div class="form-field span-2" style="display:flex;align-items:flex-start;gap:8px;">
+          <input type="checkbox" id="ps_req_consent" name="consent" value="yes" required style="margin-top:4px;">
+          <label for="ps_req_consent" style="font-weight:normal;">
+            I agree to Combrok Limited processing my personal data, in line with the
+            Data Protection Act 2020, to handle this private sale request and follow up with me as needed.
+          </label>
         </div>
 
         <!-- honeypot + csrf -->
@@ -161,6 +163,14 @@ $siteKey = RECAPTCHA_SITE_KEY ?? '';
           </label>
         </div>
 
+        <div class="form-field span-2" style="display:flex;align-items:flex-start;gap:8px;">
+          <input type="checkbox" id="ps_off_consent" name="consent" value="yes" required style="margin-top:4px;">
+          <label for="ps_off_consent" style="font-weight:normal;">
+            I agree to Combrok Limited processing my personal data, in line with the
+            Data Protection Act 2020, to handle this private sale offer and follow up with me as needed.
+          </label>
+        </div>
+
         <!-- honeypot + csrf -->
         <input type="text" name="hp" class="hp" tabindex="-1" autocomplete="off">
         <?php if (function_exists('csrf_token')): ?>
@@ -191,4 +201,4 @@ $siteKey = RECAPTCHA_SITE_KEY ?? '';
   window.RECAPTCHA_SITE_KEY = "<?= htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8') ?>";
 </script>
 <script src="https://www.google.com/recaptcha/api.js?onload=initRecaptcha&render=explicit" async defer></script>
-<script defer src="/assets/js/private-sale.js"></script>
+<script defer src="<?= asset_url('/assets/js/private-sale.js') ?>"></script>

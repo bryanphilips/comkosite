@@ -78,21 +78,13 @@ try {
     'Dataset: ' . $dataset,
     '',
     'Notes:',
-    ($notes ?: '—'),
+    ($notes ?: 'None'),
   ]);
 
   $mail = new PHPMailer(true);
-  $mail->isSMTP();
-  $mail->Host       = SMTP_HOST;
-  $mail->Port       = SMTP_PORT;
-  $mail->SMTPAuth   = true;
-  $mail->Username   = SMTP_USER;
-  $mail->Password   = SMTP_PASS;
-  $mail->SMTPSecure = (strtolower(SMTP_SECURE) === 'ssl')
-    ? PHPMailer::ENCRYPTION_SMTPS
-    : PHPMailer::ENCRYPTION_STARTTLS;
+  configure_mailer($mail);
   $mail->setFrom(SMTP_FROM_EMAIL, SMTP_FROM_NAME);
-  $mail->addAddress(NOTIFY_TO_EMAIL, NOTIFY_TO_NAME);
+  $mail->addAddress(NOTIFY_TEA_EMAIL, NOTIFY_TEA_NAME);
   $mail->addReplyTo($email, $name);
   // ✅ updated subject text
   $mail->Subject = "Data Request from {$company} ({$dataset})";
@@ -102,15 +94,7 @@ try {
 
   // --- Acknowledge to user (HTML template) ---
   $ack = new PHPMailer(true);
-  $ack->isSMTP();
-  $ack->Host       = SMTP_HOST;
-  $ack->Port       = SMTP_PORT;
-  $ack->SMTPAuth   = true;
-  $ack->Username   = SMTP_USER;
-  $ack->Password   = SMTP_PASS;
-  $ack->SMTPSecure = (strtolower(SMTP_SECURE) === 'ssl')
-    ? PHPMailer::ENCRYPTION_SMTPS
-    : PHPMailer::ENCRYPTION_STARTTLS;
+  configure_mailer($ack);
   $ack->setFrom(SMTP_FROM_EMAIL, SMTP_FROM_NAME);
   $ack->addAddress($email, $name ?: $company);
   // ✅ updated subject text
@@ -128,11 +112,11 @@ try {
       'email'         => $email,
       'phone'         => $phone,
       'dataset'       => $dataset,
-      'notes'         => $notes ?: '—',
+      'notes'         => $notes ?: 'None',
       'app_name'      => APP_NAME,
       'app_url'       => APP_URL,
-      'app_tagline'   => 'Tea Brokerage • Insights • Auction Services',
-      'support_email' => NOTIFY_TO_EMAIL,
+      'app_tagline'   => 'Tea Broker • Insights • Auction Services',
+      'support_email' => NOTIFY_TEA_EMAIL,
     ]);
   }
 
@@ -155,10 +139,10 @@ try {
     "Phone: {$phone}",
     "",
     "Notes:",
-    ($notes ?: '—'),
+    ($notes ?: 'None'),
     "",
     "We’ll get back to you shortly.",
-    "— " . APP_NAME . " (" . APP_URL . ")",
+    APP_NAME . " (" . APP_URL . ")",
   ]);
 
   $ack->send();

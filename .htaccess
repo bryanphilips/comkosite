@@ -1,9 +1,57 @@
-<FilesMatch "^\.env">
+# Apache/cPanel config. Production on the VPS runs Nginx (see
+# deploy/nginx-comksite.conf), which ignores this file — keep both in step.
+
+# Block access to sensitive/config files
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+<FilesMatch "^(composer\.(json|lock)|Dockerfile|router\.php|config\.php|.*\.sh)$">
   Require all denied
 </FilesMatch>
 
-# Optional pretty URLs: /about -> /?p=about
+# Don't let visitors browse folders that have no index file
+Options -Indexes
+
 RewriteEngine On
+
+# Private folders: never served, even if they were uploaded by mistake.
+RewriteRule ^(vendor|lib|templates|deploy|tools|documentation|invoices|_backups|_to_delete|cache)(/|$) - [F,L]
+
+# Force HTTPS on the bare domain (also folds www into the bare domain).
+RewriteCond %{HTTPS} off [OR]
+RewriteCond %{HTTP_HOST} ^www\. [NC]
+RewriteCond %{HTTP_HOST} ^(?:www\.)?(.+)$ [NC]
+RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
+<IfModule mod_headers.c>
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://www.google.com https://www.gstatic.com; connect-src 'self' https://www.google.com; frame-src https://www.google.com https://recaptcha.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+</IfModule>
+
+# Static asset caching: CSS/JS are versioned via ?v=<mtime>, so long
+# lifetimes are safe. Market data JSON must always be fresh.
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType image/avif "access plus 30 days"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType application/json "access plus 0 seconds"
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json image/svg+xml text/plain application/xml
+</IfModule>
+
+# Clean URLs: /services -> index.php?p=services
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^([^/]+)/?$ index.php?p=$1 [L,QSA]
+RewriteRule ^([a-z0-9-]+)/?$ index.php?p=$1 [L,QSA]

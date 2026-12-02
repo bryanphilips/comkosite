@@ -1,0 +1,266 @@
+/* assets/css/admin.css — Staff sign-in + secure data-upload tool
+   Reuses the site's futuristic glass/gradient tokens defined in style.css:
+   --grad-brand, --glow-electric, --glass-bg, --glass-border, --radius-xl/2xl */
+
+/* ===== Shared card shell ===== */
+.admin-auth-wrap{
+  min-height:60vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:64px 16px;
+}
+
+.admin-auth-card{
+  position:relative;
+  width:100%;
+  max-width:420px;
+  background:var(--glass-bg, rgba(255,255,255,.7));
+  border:1px solid var(--glass-border, rgba(255,255,255,.55));
+  border-radius:var(--radius-2xl, 26px);
+  box-shadow:0 24px 60px rgba(10,40,70,.14);
+  padding:34px 30px 30px;
+  overflow:hidden;
+  backdrop-filter:blur(14px);
+}
+.admin-auth-glow{
+  position:absolute;
+  top:-60px; right:-60px;
+  width:180px; height:180px;
+  border-radius:50%;
+  background:radial-gradient(circle, rgba(18,216,224,.30), transparent 70%);
+  pointer-events:none;
+}
+
+.admin-auth-title{
+  font-weight:900;
+  font-size:1.5rem;
+  margin:0 0 4px;
+  color:var(--brand-blue-800, #0A4E73);
+}
+.admin-auth-sub{ margin:0 0 22px; font-size:.94rem; }
+
+.admin-auth-error{
+  background:rgba(220,38,38,.08);
+  border:1px solid rgba(220,38,38,.25);
+  color:#b91c1c;
+  border-radius:12px;
+  padding:10px 14px;
+  font-size:.9rem;
+  margin-bottom:18px;
+}
+
+.admin-auth-note{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:12px;
+  font-size:.95rem;
+}
+
+.admin-auth-form{ display:flex; flex-direction:column; gap:16px; }
+
+/* Honeypot: visually hidden, still present for bots to fill in */
+.hp-field{
+  position:absolute;
+  left:-9999px;
+  width:1px; height:1px;
+  overflow:hidden;
+}
+
+.admin-field{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  font-size:.86rem;
+  font-weight:700;
+  color:var(--brand-blue-800, #0A4E73);
+}
+.admin-field input,
+.admin-field select{
+  height:46px;
+  border-radius:12px;
+  border:1px solid rgba(10,78,115,.18);
+  background:#fff;
+  padding:0 14px;
+  font-size:.95rem;
+  font-weight:500;
+  color:#0f172a;
+  transition:border-color .15s ease, box-shadow .15s ease;
+}
+.admin-field input:focus,
+.admin-field select:focus{
+  outline:none;
+  border-color:var(--accent-electric, #12D8E0);
+  box-shadow:0 0 0 3px rgba(18,216,224,.18);
+}
+
+/* Clear, unmistakable primary actions: icon + label, generous size, obvious hover/focus */
+.admin-auth-submit,
+.admin-submit{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  width:100%;
+  height:52px;
+  font-size:1rem;
+  font-weight:800;
+  letter-spacing:.2px;
+  border-radius:14px;
+  margin-top:6px;
+  transition:transform .15s ease, box-shadow .15s ease, filter .15s ease;
+}
+.admin-auth-submit:hover,
+.admin-submit:hover{
+  transform:translateY(-2px);
+  box-shadow:var(--glow-electric, 0 0 0 1px rgba(18,216,224,.18)), 0 16px 34px rgba(15,109,169,.3);
+  filter:brightness(1.03);
+}
+.admin-auth-submit:active,
+.admin-submit:active{ transform:translateY(0); }
+.admin-auth-submit:focus-visible,
+.admin-submit:focus-visible{
+  outline:3px solid rgba(18,216,224,.45);
+  outline-offset:2px;
+}
+.admin-auth-submit svg,
+.admin-submit svg{ flex:0 0 auto; }
+
+.admin-submit{ width:auto; padding:0 28px; align-self:flex-start; }
+@media (max-width:640px){
+  .admin-submit{ width:100%; }
+}
+
+.admin-auth-logout{
+  color:#64748b;
+  font-size:.86rem;
+  text-decoration:underline;
+}
+
+/* ===== Upload dashboard ===== */
+.admin-wrap{
+  max-width:900px;
+  margin-inline:auto;
+  padding:40px 16px 80px;
+}
+
+.admin-topbar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:14px;
+  margin-bottom:22px;
+}
+.admin-topbar h1{
+  font-weight:900;
+  font-size:1.9rem;
+  margin:0 0 4px;
+  color:var(--brand-blue-800, #0A4E73);
+}
+.admin-logout{
+  background:transparent;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  height:40px;
+  padding:0 16px;
+  border-radius:999px;
+  border:1px solid rgba(10,78,115,.18);
+  color:var(--brand-blue-800, #0A4E73);
+  font-weight:700;
+  font-size:.88rem;
+  white-space:nowrap;
+  transition:background .15s ease, box-shadow .15s ease;
+}
+.admin-logout:hover{ background:rgba(10,78,115,.06); box-shadow:var(--glow-electric); }
+
+.admin-flash{
+  border-radius:14px;
+  padding:12px 16px;
+  font-size:.92rem;
+  margin-bottom:18px;
+}
+.admin-flash-ok{
+  background:rgba(16,185,129,.10);
+  border:1px solid rgba(16,185,129,.3);
+  color:#047857;
+}
+.admin-flash-err{
+  background:rgba(220,38,38,.08);
+  border:1px solid rgba(220,38,38,.25);
+  color:#b91c1c;
+}
+
+.admin-card{
+  background:var(--glass-bg, rgba(255,255,255,.7));
+  border:1px solid var(--glass-border, rgba(255,255,255,.55));
+  border-radius:var(--radius-2xl, 26px);
+  box-shadow:0 18px 44px rgba(10,40,70,.1);
+  padding:26px 26px 24px;
+  margin-bottom:24px;
+  backdrop-filter:blur(10px);
+}
+.admin-card-head h2{
+  font-weight:900;
+  font-size:1.2rem;
+  margin:0 0 4px;
+  color:var(--brand-blue-800, #0A4E73);
+}
+.admin-card-head p{ margin:0 0 16px; }
+
+.admin-template-link{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-weight:700;
+  font-size:.88rem;
+  color:var(--brand-blue-700, #0F6DA9);
+  margin-bottom:16px;
+}
+.admin-template-link:hover{ color:var(--accent-electric-2, #3E7BFA); }
+
+.admin-current{ font-size:.92rem; margin:0 0 16px; }
+
+.admin-form{ display:flex; flex-direction:column; gap:14px; }
+
+.admin-form-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));
+  gap:16px;
+  align-items:end;
+}
+.admin-field-wide{ grid-column:1 / -1; }
+.admin-field-file input{
+  height:auto;
+  padding:9px 12px;
+  background:#fff;
+}
+
+.admin-hint{ margin:0; }
+
+/* ===== Danger zone (delete year data) ===== */
+.admin-card-danger{
+  border-color:rgba(220,38,38,.28);
+  background:rgba(220,38,38,.04);
+}
+.admin-card-danger .admin-card-head h2{ color:#b91c1c; }
+
+.admin-submit-danger{
+  background:#dc2626;
+  color:#fff;
+  border:1px solid rgba(220,38,38,.4);
+}
+.admin-submit-danger:hover{
+  background:#b91c1c;
+  box-shadow:0 16px 34px rgba(220,38,38,.28);
+}
+.admin-submit-danger:focus-visible{
+  outline:3px solid rgba(220,38,38,.4);
+  outline-offset:2px;
+}
+
+@media (max-width:640px){
+  .admin-form-grid{ grid-template-columns:1fr; }
+}
